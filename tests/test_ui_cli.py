@@ -473,9 +473,9 @@ def test_cli_version_and_help() -> None:
     ):
         assert cmd_name in res_help.output
 
-    res_opt_help = runner.invoke(cli_app, ["optimize", "--help"])
+    res_opt_help = runner.invoke(cli_app, ["optimize", "--help"], env={"NO_COLOR": "1", "TERM": "dumb"})
     assert res_opt_help.exit_code == 0
-    assert "--lambda" in res_opt_help.output
+    assert "--lambda" in re.sub(r"\x1b\[[0-9;]*m", "", res_opt_help.output)
 
 
 def test_cli_optimize_triage_and_replay() -> None:
