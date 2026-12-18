@@ -1,0 +1,118 @@
+{
+  "split_strategy": "Chronological MetroPT-3 (Ep1-2 train, Ep3 conformal cal, Ep4 OOS test) + zero-shot cross-year MetroPT-2 (2022)",
+  "train_windows": 4803,
+  "cal_windows": 1007,
+  "test_metropt3_windows": 2732,
+  "test_metropt2_windows": 3991,
+  "median_world_inference_ms": 0.22,
+  "elapsed_s": 7.25,
+  "fit_summary": {
+    "q_oil_temp": 11.5483,
+    "q_tp3_min": 1.3992,
+    "q_hazard": 0.8993,
+    "ood_threshold": 15.5434
+  },
+  "metropt3_oos_ep4_eval": {
+    "oil_temp_coverage": 0.9682598954443614,
+    "tp3_min_coverage": 0.9032860343539956,
+    "hazard_coverage": 0.9887976101568334,
+    "hazard_auroc": 0.36020507532794865,
+    "hazard_brier": 0.013248440709087215,
+    "hazard_recall": 0.0,
+    "ood_flag_rate": 0.28230022404779687,
+    "oil_temp_mae": 4.346852139369699,
+    "tp3_min_mae": 0.688149914013408,
+    "target_coverage": 0.9,
+    "n_samples": 2678.0
+  },
+  "metropt3_oos_ep4_milp_backtest": {
+    "num_windows": 2732,
+    "num_failure_episodes": 1,
+    "unplanned_outage_cost_usd": 18500.0,
+    "risk_aversion_lambda": 0.5,
+    "reactive_only": {
+      "total_cost_usd": 18500.0,
+      "planned_cost_usd": 0.0,
+      "unplanned_outage_cost_usd": 18500.0,
+      "interventions": 0,
+      "prevented_episodes": 0,
+      "unplanned_failures": 1,
+      "false_alarms": 0,
+      "savings_vs_reactive_usd": 0.0
+    },
+    "fixed_threshold": {
+      "total_cost_usd": 18500.0,
+      "planned_cost_usd": 0.0,
+      "unplanned_outage_cost_usd": 18500.0,
+      "interventions": 0,
+      "prevented_episodes": 0,
+      "unplanned_failures": 1,
+      "false_alarms": 0,
+      "savings_vs_reactive_usd": 0.0
+    },
+    "conformal_milp": {
+      "total_cost_usd": 103312.5,
+      "planned_cost_usd": 84812.5,
+      "unplanned_outage_cost_usd": 18500.0,
+      "interventions": 49,
+      "prevented_episodes": 0,
+      "unplanned_failures": 1,
+      "false_alarms": 49,
+      "savings_vs_reactive_usd": -84812.5
+    },
+    "savings_milp_vs_reactive_usd": -84812.5,
+    "savings_milp_vs_threshold_usd": -84812.5
+  },
+  "metropt2_cross_year_eval": {
+    "oil_temp_coverage": 0.9674735249621785,
+    "tp3_min_coverage": 0.9732728189611699,
+    "hazard_coverage": 0.9884014120020171,
+    "hazard_auroc": 0.8645393224554396,
+    "hazard_brier": 0.04214354754428443,
+    "hazard_recall": 0.0,
+    "ood_flag_rate": 0.04639435199193142,
+    "oil_temp_mae": 3.57899527808247,
+    "tp3_min_mae": 0.21973730724047397,
+    "target_coverage": 0.9,
+    "n_samples": 3966.0
+  },
+  "metropt2_cross_year_milp_backtest": {
+    "num_windows": 3991,
+    "num_failure_episodes": 2,
+    "unplanned_outage_cost_usd": 18500.0,
+    "risk_aversion_lambda": 0.5,
+    "reactive_only": {
+      "total_cost_usd": 37000.0,
+      "planned_cost_usd": 0.0,
+      "unplanned_outage_cost_usd": 37000.0,
+      "interventions": 0,
+      "prevented_episodes": 0,
+      "unplanned_failures": 2,
+      "false_alarms": 0,
+      "savings_vs_reactive_usd": 0.0
+    },
+    "fixed_threshold": {
+      "total_cost_usd": 37000.0,
+      "planned_cost_usd": 0.0,
+      "unplanned_outage_cost_usd": 37000.0,
+      "interventions": 0,
+      "prevented_episodes": 0,
+      "unplanned_failures": 2,
+      "false_alarms": 0,
+      "savings_vs_reactive_usd": 0.0
+    },
+    "conformal_milp": {
+      "total_cost_usd": 3500.0,
+      "planned_cost_usd": 3500.0,
+      "unplanned_outage_cost_usd": 0.0,
+      "interventions": 2,
+      "prevented_episodes": 2,
+      "unplanned_failures": 0,
+      "false_alarms": 0,
+      "savings_vs_reactive_usd": 33500.0
+    },
+    "savings_milp_vs_reactive_usd": 33500.0,
+    "savings_milp_vs_threshold_usd": 33500.0
+  },
+  "metropt2_unseen_oil_leak_ood_abstain_pct": 100.0
+}
