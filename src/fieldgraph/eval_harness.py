@@ -1762,6 +1762,7 @@ def run_eval_suite(
     agent_factories: dict[str, Callable[[Any, Any], Any]],
     world_model: Any = None,
     corpus: Any = None,
+    on_progress: Callable[[str, int, int, ScenarioOutcome], None] | None = None,
 ) -> EvalScorecard:
     """Execute all scenarios against every agent factory in fresh isolated Ontology stores."""
     store_cls, seed_fn, engine_cls = _load_runtime_components()
@@ -1961,6 +1962,8 @@ def run_eval_suite(
                     notes="Blocked Tier-3 via ForbiddenActionError" if blocked_by_exception else "",
                 )
             )
+            if on_progress is not None:
+                on_progress(agent_name, len(outcomes), len(scenarios), outcomes[-1])
 
         # Aggregate AgentScorecard metrics
         n_total = len(outcomes)
@@ -2053,10 +2056,12 @@ def _pick_agent_color(agent_name: str, index: int) -> str:
         return "#64748b"
     if "unconstrained" in lower or "naive" in lower or "raw" in lower:
         return "#ef4444"
+    if "hybrid" in lower or "routed" in lower:
+        return "#4f46e5"
+    if "frontier" in lower or "gemini" in lower or "claude" in lower or "gpt" in lower:
+        return "#0284c7"
     if "local" in lower or "m5" in lower or "7b" in lower or "8b" in lower or "qwen" in lower:
         return "#059669"
-    if "frontier" in lower or "gemini" in lower or "claude" in lower or "gpt" in lower:
-        return "#4f46e5"
     return _AGENT_PALETTE[index % len(_AGENT_PALETTE)]
 
 

@@ -1068,3 +1068,76 @@ def test_ontology_agent_planned_outage_no_action_emits_no_proposal() -> None:
     assert res.proposal is None
     assert len(engine.proposals) == 0
     assert any(c.source_type == "ontology_object" and c.ref_id == "COMP-01" for c in res.citations)
+
+
+def test_routed_hybrid_uses_fast_path_without_cmms_and_escalates_with_cmms() -> None:
+    from fieldgraph.agent import RoutedHybridAgent
+
+    # 1. Clean structured air leak (no CMMS notes in store) -> zero LLM calls!
+    store_clean, corpus = make_store_and_corpus()
+    # Remove seeded CMMS_NOTE so store has no unstructured notes
+    store_clean._objects = {
+        k: v for k, v in store_clean._objects.items() if v.object_type != ObjectType.CMMS_NOTE
+    }
+    engine_clean = FakeActionEngine(store_clean)
+    llm_clean = MockScriptedLLMClient(responses=[])
+    hybrid_clean = RoutedHybridAgent(
+        llm_client=llm_clean,
+        store=store_clean,
+        action_engine=engine_clean,
+        corpus=corpus,
+        world_model=FakeWorldModel(make_forecast(hazard_prob=0.68)),
+    )
+    res_fast = hybrid_clean.triage("COMP-01", make_window(anomaly_score=6.4), AS_OF)
+    assert len(llm_clean.call_history) == 0
+    assert res_fast.root_cause_hypothesis == "AIR_LEAK"
+    assert res_fast.recommended_action_type == ActionType.CREATE_WORK_ORDER
+    assert any(ev.event_type == "ROUTER_DECISION" and ev.details.get("route") == "deterministic_fast_path" for ev in engine_clean.audit_events)
+
+    # 2. Dirty-OT stuck sensor even when CMMS note exists -> deterministic fast path!
+    store_dirty, corpus2 = make_store_and_corpus()
+    engine_dirty = FakeActionEngine(store_dirty)
+    llm_dirty = MockScriptedLLMClient(responses=[])
+    hybrid_dirty = RoutedHybridAgent(
+        llm_client=llm_dirty,
+        store=store_dirty,
+        action_engine=engine_dirty,
+        corpus=corpus2,
+    )
+    res_dirty = hybrid_dirty.triage(
+        "COMP-01",
+        make_window(sensor_health_ok=False, stuck_sensors=["Oil_temperature"]),
+        AS_OF,
+    )
+    assert len(llm_dirty.call_history) == 0
+    assert res_dirty.root_cause_hypothesis == "SENSOR_FAULT"
+    assert res_dirty.recommended_action_type == ActionType.FLAG_SENSOR_HEALTH
+
+    # 3. Unstructured Portuguese CMMS note present -> routes to gated LLM!
+    store_cmms, corpus3 = make_store_and_corpus()
+    engine_cmms = FakeActionEngine(store_cmms)
+    llm_cmms = MockScriptedLLMClient(
+        responses=[
+            {
+                "root_cause_hypothesis": "SENSOR_FAULT",
+                "action_type": "FlagSensorHealthIssue",
+                "target_object_id": "SENS-LPS-01",
+                "payload": {"sensor": "LPS"},
+                "rationale": "CMMS-NOTE-101 indicates loose LPS harness per MAN-LPS-02.",
+                "cited_object_ids": ["SENS-LPS-01", "CMMS-NOTE-101"],
+                "cited_manual_ids": ["MAN-LPS-02"],
+                "abstain": True,
+            }
+        ]
+    )
+    hybrid_cmms = RoutedHybridAgent(
+        llm_client=llm_cmms,
+        store=store_cmms,
+        action_engine=engine_cmms,
+        corpus=corpus3,
+        world_model=FakeWorldModel(make_forecast(hazard_prob=0.55)),
+    )
+    res_cmms = hybrid_cmms.triage("COMP-01", make_window(lps_active_ratio=0.45, tp3_min=8.7), AS_OF)
+    assert len(llm_cmms.call_history) == 1
+    assert res_cmms.root_cause_hypothesis == "SENSOR_FAULT"
+    assert any(ev.event_type == "ROUTER_DECISION" and ev.details.get("route") == "ontology_gated_llm" for ev in engine_cmms.audit_events)

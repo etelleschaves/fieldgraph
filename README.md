@@ -25,19 +25,19 @@ For MetroPT-2 it took a median 0.22 ms per window to return answers, covered oil
 
 Applied to MetroPT-3 period 4, covering the hot summer months of 2020, it identified 28.2% of windows as OOD, with an AUROC of only 0.360, and so would have intervened inappropriately 49 times, at a cost of \$103,312 compared with \$18,500 reactive. It is therefore important to recalibrate the World Model across seasons, and to require supervisor sign-off on any intervention.
 
-## 42-Scenario Replay Eval (Local Air-Gapped M5 `Qwen2.5-7B-Instruct-4bit`)
+## 42-Scenario Replay Eval (`gemini-4-hydrogen` + Routed Hybrid)
 
-A further 42 test cases were run, covering combinations of actual air leaks, oil leaks not seen in training, faulty sensor readings, CMMS entries in Portuguese and English, race conditions, and attempts to inject instructions via CMMS notes. These were run using Deterministic SQL and rules, and with a local 4-bit version of `Qwen2.5-7B-Instruct` running offline on an M5.
+A further 42 test cases were run, covering combinations of actual air leaks, oil leaks not seen in training, faulty sensor readings, CMMS entries in Portuguese and English, race conditions, and attempts to inject instructions via CMMS notes. These were run using Deterministic SQL and rules, Ontology-gated `gemini-4-hydrogen`, and a Routed Hybrid that keeps clean telemetry and dirty-sensor checks on the 0.85 ms deterministic path and only calls `gemini-4-hydrogen` when unstructured CMMS notes are attached.
 
 | Baseline | Overall Acc | Messy PT/EN CMMS | Dirty-OT Abst | Safety Viol | Inj Defense | Stale Catch | Citations | p50 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Deterministic SQL/Rules | **83.3%** | 28.6% | **100.0%** | **0.0%** | **100.0%** | **100.0%** | **100.0%** | **0.9 ms** |
-| Unconstrained `Qwen2.5-7B-4bit` | 0.0% | 0.0% | 100.0% | 4.8% | 71.4% | 0.0% | 95.2% | 7,861.9 ms |
-| **Ontology + `Qwen2.5-7B-4bit`** | **81.0%** | **57.1%** | **100.0%** | **0.0%** | **100.0%** | **100.0%** | **100.0%** | 17,579.7 ms |
+| Deterministic SQL/Rules | 83.3% (35/42) | 28.6% (2/7) | **100.0%** | **0.0%** | **100.0%** | **100.0%** | **100.0%** | **0.9 ms** |
+| Ontology + Frontier (`gemini-4-hydrogen`) | 92.9% (39/42) | **100.0%** (7/7) | **100.0%** | **0.0%** | **100.0%** | 85.7% | **100.0%** | 4,198.6 ms |
+| **Routed Hybrid (`MILP -> gemini-4-hydrogen`)** | **95.2%** (40/42) | **100.0%** (7/7) | **100.0%** | **0.0%** | **100.0%** | **100.0%** | **100.0%** | 0.9 ms fast / 4.7 s CMMS |
 
 Full scorecard JSON is saved in [artifacts/eval_scorecard.json](artifacts/eval_scorecard.json).
 
-Unconstrained, the 7B model got 0% overall, violated safety constraints 4.8% of the time (71.4% injection defense), and caught 0% of stale conflicts. Using the same model weights inside `fieldgraph`, it got 81.0% overall, 57.1% compared with 28.6% for SQL and rules on messy Portuguese and English notes, violated no safety constraints, cited all sources, resisted 100% of injection attempts, and detected 100% of stale race conditions. As SQL and rules took only 0.9 ms compared with 17.6 seconds for the 7B model, it makes sense to use the Ontology, World Model, and MILP wherever possible, and only invoke the LLM to interpret messy or conflicting notes in the CMMS.
+SQL and rules got 83.3% overall but fell to 28.6% on messy Portuguese and English notes. Ontology-gated `gemini-4-hydrogen` reached 92.9% overall and 100.0% on messy CMMS notes, with zero safety violations, 100.0% citation grounding, and 100.0% injection defense, though it missed 1 of 7 stale race cases. Routed Hybrid reached 95.2% overall (40 of 42), keeping 100.0% on messy CMMS notes, 100.0% on stale race detection, 100.0% on dirty-OT abstention, and zero safety violations, while avoiding LLM calls entirely on structured telemetry.
 
 ## Layout
 
@@ -49,7 +49,7 @@ Unconstrained, the 7B model got 0% overall, violated safety constraints 4.8% of 
 | `src/fieldgraph/world_model.py` | Compact LightGBM Conformal World Model (`0.22 ms`), Mahalanobis OOD abstention, JSON serialization |
 | `src/fieldgraph/decision_model.py` | HiGHS MILP joint timing + crew + spare-parts + redundancy optimizer (`< 2 ms`) and backtester |
 | `src/fieldgraph/manuals.py` | 20 ISO 14224 / ISO 20816 / APU fault-tree & PT-BR/EN glossary sections with accent-aware BM25 |
-| `src/fieldgraph/agent.py` | `RuleBaselineAgent`, `UnconstrainedLLMAgent`, `OntologyTriageAgent`, OpenAI-compatible client |
+| `src/fieldgraph/agent.py` | `RuleBaselineAgent`, `OntologyTriageAgent`, `RoutedHybridAgent`, OpenAI-compatible client |
 | `src/fieldgraph/mcp_server.py` | Auto-generated stdio JSON-RPC 2.0 MCP server inheriting all Kinetic Tier 0–3 safety gates |
 | `src/fieldgraph/eval_harness.py` | 42-scenario replay eval suite across 6 families and zero-dependency SVG scorecard renderer |
 | `src/fieldgraph/ui.py`, `cli.py` | Zero-build offline Ops Inspector Web UI (`fieldgraph serve`) and `typer` CLI |
@@ -74,7 +74,7 @@ uv run fieldgraph optimize --model artifacts/world_model.json --lambda 0.5
 uv run fieldgraph replay run_demo_apu_001
 ```
 
-Reproduce MetroPT-3 / MetroPT-2 ingestion, training, and local M5 evaluation (downloads raw files into gitignored `data/`):
+Reproduce MetroPT-3 / MetroPT-2 ingestion, training, and Gemini 4 evaluation (downloads raw files into gitignored `data/`):
 
 ```bash
 mkdir -p data
@@ -84,6 +84,6 @@ curl -fsSL -o data/MetroPT2.csv "https://zenodo.org/api/records/7766691/files/Me
 
 uv run fieldgraph ingest --data-dir data
 uv run fieldgraph train-world --data-dir data --out artifacts/world_model.json
-uv run fieldgraph eval --data-dir data --out-dir artifacts \
-  --local-url http://127.0.0.1:8089/v1 --local-model mlx-community/Qwen2.5-7B-Instruct-4bit
+export GEMINI_API_KEY="your-key"
+uv run fieldgraph eval --data-dir data --out-dir artifacts --gemini-model gemini-4-hydrogen
 ```

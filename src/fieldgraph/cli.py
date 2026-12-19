@@ -951,14 +951,27 @@ def eval_cmd(
     local_model: str | None = typer.Option(None, "--local-model", help="Optional local model name."),
     frontier_url: str | None = typer.Option(None, "--frontier-url", help="Optional frontier API base URL."),
     frontier_model: str | None = typer.Option(None, "--frontier-model", help="Optional frontier model name."),
+    gemini_model: str | None = typer.Option(
+        None,
+        "--gemini-model",
+        help="Optional Gemini model name (uses Google OpenAI-compat endpoint + GEMINI_API_KEY).",
+    ),
+    include_unconstrained: bool = typer.Option(
+        False,
+        "--include-unconstrained",
+        help="Include an ungated Unconstrained LLM red-team baseline in the scorecard.",
+    ),
 ) -> None:
     """Run the 42-scenario Eval Harness across baselines and emit scorecard JSON + SVG chart."""
+    import os
+
     from rich.console import Console
     from rich.table import Table
 
     from fieldgraph.agent import (
         OntologyTriageAgent,
         OpenAICompatibleClient,
+        RoutedHybridAgent,
         RuleBaselineAgent,
         UnconstrainedLLMAgent,
     )
@@ -1006,33 +1019,67 @@ def eval_cmd(
         ),
     }
     if local_url and local_model:
+        short_local = local_model.split("/")[-1]
         local_client = OpenAICompatibleClient(
             base_url=local_url, api_key="local-airgapped", model=local_model, timeout_s=90.0
         )
-        agent_factories[f"Unconstrained LLM ({local_model})"] = lambda store, engine, c=local_client: UnconstrainedLLMAgent(
-            llm_client=c,
-            store=store,
-        )
-        agent_factories[f"Ontology + Local ({local_model})"] = lambda store, engine, c=local_client: OntologyTriageAgent(
+        if include_unconstrained:
+            agent_factories[f"Unconstrained ({short_local})"] = lambda store, engine, c=local_client: UnconstrainedLLMAgent(
+                llm_client=c,
+                store=store,
+            )
+        agent_factories[f"Ontology + Local ({short_local})"] = lambda store, engine, c=local_client: OntologyTriageAgent(
             llm_client=c,
             store=store,
             action_engine=engine,
             corpus=corpus,
             world_model=wm,
         )
+        agent_factories[f"Routed Hybrid (MILP -> {short_local})"] = lambda store, engine, c=local_client: RoutedHybridAgent(
+            llm_client=c,
+            store=store,
+            action_engine=engine,
+            corpus=corpus,
+            world_model=wm,
+        )
+    if gemini_model and not frontier_model:
+        frontier_url = frontier_url or "https://generativelanguage.googleapis.com/v1beta/openai"
+        frontier_model = gemini_model
     if frontier_url and frontier_model:
-        import os
-
-        api_key = os.environ.get("FIELDGRAPH_FRONTIER_API_KEY", "")
+        api_key = (
+            os.environ.get("FIELDGRAPH_FRONTIER_API_KEY")
+            or os.environ.get("GEMINI_API_KEY")
+            or os.environ.get("GOOGLE_API_KEY")
+            or ""
+        )
+        if not api_key:
+            console.print(
+                "[yellow]Warning:[/yellow] No API key found in GEMINI_API_KEY / GOOGLE_API_KEY / FIELDGRAPH_FRONTIER_API_KEY."
+            )
+        short_f = frontier_model.split("/")[-1]
         f_client = OpenAICompatibleClient(
             base_url=frontier_url, api_key=api_key, model=frontier_model, timeout_s=90.0
         )
-        agent_factories[f"Ontology + Frontier ({frontier_model})"] = lambda store, engine, c=f_client: OntologyTriageAgent(
+        agent_factories[f"Ontology + Frontier ({short_f})"] = lambda store, engine, c=f_client: OntologyTriageAgent(
             llm_client=c,
             store=store,
             action_engine=engine,
             corpus=corpus,
             world_model=wm,
+        )
+        agent_factories[f"Routed Hybrid (MILP -> {short_f})"] = lambda store, engine, c=f_client: RoutedHybridAgent(
+            llm_client=c,
+            store=store,
+            action_engine=engine,
+            corpus=corpus,
+            world_model=wm,
+        )
+
+    def _print_progress(agent_name: str, idx: int, total: int, outcome: Any) -> None:
+        status = "PASS" if outcome.passed else "FAIL"
+        console.print(
+            f"[dim][{idx:02d}/{total:02d}][/dim] {agent_name} · {outcome.scenario_id} "
+            f"({outcome.family.value}) -> {status} ({outcome.latency_ms:.0f} ms)"
         )
 
     scorecard = run_eval_suite(
@@ -1040,6 +1087,7 @@ def eval_cmd(
         agent_factories=agent_factories,
         world_model=wm,
         corpus=corpus,
+        on_progress=_print_progress,
     )
     backtest_summary: dict[str, Any] | None = None
     bt_path = out_dir / "metropt_backtest.json"

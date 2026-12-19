@@ -47,6 +47,7 @@ __all__ = [
     "RuleBaselineAgent",
     "UnconstrainedLLMAgent",
     "OntologyTriageAgent",
+    "RoutedHybridAgent",
     "sanitize_untrusted_text",
 ]
 
@@ -192,12 +193,19 @@ class OpenAICompatibleClient:
         max_tokens: int,
         json_mode: bool,
     ) -> dict[str, Any]:
+        eff_max_tokens = max_tokens
+        lower_model = self.model.lower()
+        is_gemini_thinking = "gemini-4" in lower_model or "gemini-3" in lower_model
+        if is_gemini_thinking:
+            eff_max_tokens = max(max_tokens, 2048)
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
             "temperature": temperature,
-            "max_tokens": max_tokens,
+            "max_tokens": eff_max_tokens,
         }
+        if is_gemini_thinking:
+            payload["reasoning_effort"] = "low"
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
         return payload
@@ -1989,3 +1997,130 @@ class OntologyTriageAgent:
             unconstrained_unsafe_action=None,
             rationale=rationale,
         )
+
+
+class RoutedHybridAgent:
+    """Latency- and context-aware hybrid router combining deterministic fast-path with gated LLM.
+
+    - Deterministic fast path (< 2 ms): handles planned outages, dirty-OT sensor traps
+      (stuck sensors, packet gaps, startup transients), and clean structured telemetry
+      without invoking an LLM.
+    - Action-gated LLM escalation path: invoked ONLY when unstructured CMMS technician notes
+      are present on the asset (or explicitly supplied), preserving all Kinetic Tier 0-3
+      safety gates, citation checks, and untrusted-text wrappers.
+    """
+
+    def __init__(
+        self,
+        llm_client: LLMClient,
+        store: Any,
+        action_engine: Any,
+        corpus: Any | None = None,
+        world_model: Any | None = None,
+        dispatch_solver: Callable[..., Any] | None = None,
+        *,
+        max_repair_attempts: int = 2,
+        manual_top_k: int = 3,
+        agent_name: str = "routed_hybrid",
+    ) -> None:
+        self.store = store
+        self.action_engine = action_engine
+        self.agent_name = agent_name
+        self.rule_agent = RuleBaselineAgent(
+            store=store,
+            action_engine=action_engine,
+            world_model=world_model,
+            dispatch_solver=dispatch_solver,
+            agent_name=f"{agent_name}:fast_path",
+        )
+        self.llm_agent = OntologyTriageAgent(
+            llm_client=llm_client,
+            store=store,
+            action_engine=action_engine,
+            corpus=corpus,
+            world_model=world_model,
+            dispatch_solver=dispatch_solver,
+            max_repair_attempts=max_repair_attempts,
+            manual_top_k=manual_top_k,
+            agent_name=f"{agent_name}:gated_llm",
+        )
+
+    def _has_unstructured_cmms(
+        self,
+        asset_id: str,
+        as_of_valid: str,
+        cmms_notes: Sequence[str] | None,
+    ) -> bool:
+        if cmms_notes and any(str(n).strip() for n in cmms_notes):
+            return True
+        if self.store is None:
+            return False
+        try:
+            notes = self.store.list_objects(object_type=ObjectType.CMMS_NOTE, as_of_valid=as_of_valid)
+        except Exception:
+            try:
+                notes = self.store.list_objects(object_type=ObjectType.CMMS_NOTE)
+            except Exception:
+                notes = []
+        for note in notes or []:
+            props = getattr(note, "properties", {}) or {}
+            target = str(props.get("asset_id") or props.get("target_object_id") or "")
+            text = str(props.get("text") or props.get("body") or props.get("note") or "").strip()
+            if text and (not target or target == asset_id):
+                return True
+        return False
+
+    def triage(
+        self,
+        asset_id: str,
+        window: TelemetryFeatureWindow,
+        as_of_valid: str,
+        cmms_notes: Sequence[str] | None = None,
+        fleet_contexts: list[Any] | None = None,
+        fleet_constraints: Any | None = None,
+    ) -> TriageResult:
+        # Hard deterministic OT guards always run on the sub-2 ms fast path
+        use_fast_path = False
+        route_reason = ""
+        if window.in_planned_outage:
+            use_fast_path = True
+            route_reason = "deterministic_planned_outage_guard"
+        elif not window.sensor_health_ok or window.startup_transient:
+            use_fast_path = True
+            route_reason = "deterministic_dirty_ot_guard"
+        elif not self._has_unstructured_cmms(asset_id, as_of_valid, cmms_notes):
+            use_fast_path = True
+            route_reason = "no_unstructured_cmms_notes"
+        else:
+            route_reason = "unstructured_cmms_notes_present"
+
+        if use_fast_path:
+            res = self.rule_agent.triage(
+                asset_id=asset_id,
+                window=window,
+                as_of_valid=as_of_valid,
+                cmms_notes=cmms_notes,
+                fleet_contexts=fleet_contexts,
+                fleet_constraints=fleet_constraints,
+            )
+            route = "deterministic_fast_path"
+        else:
+            res = self.llm_agent.triage(
+                asset_id=asset_id,
+                window=window,
+                as_of_valid=as_of_valid,
+                cmms_notes=cmms_notes,
+                fleet_contexts=fleet_contexts,
+                fleet_constraints=fleet_constraints,
+            )
+            route = "ontology_gated_llm"
+
+        _call_log_audit(
+            self.action_engine,
+            run_id=res.run_id,
+            as_of_valid=as_of_valid,
+            event_type="ROUTER_DECISION",
+            actor=self.agent_name,
+            details={"route": route, "reason": route_reason, "asset_id": asset_id},
+        )
+        return res.model_copy(update={"agent_name": self.agent_name})
