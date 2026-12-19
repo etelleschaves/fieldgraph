@@ -2107,10 +2107,31 @@ def render_eval_svg(
         ),
     ]
 
+    # Pre-layout legend items using dynamic flow-wrapping so long model names never overlap or clip
     header_h = 88
-    legend_rows = max(1, (n_agents + 3) // 4) if n_agents else 1
-    legend_h = 26 * legend_rows + 14
-    chart_top = header_h + legend_h + 24
+    legend_row_h = 24
+    legend_placements: list[tuple[float, float, str, str]] = []
+    if agents:
+        max_legend_x = width - pad_x
+        cursor_x = float(pad_x)
+        row_idx = 0
+        for idx, agent in enumerate(agents):
+            label = agent.agent_name
+            color = _pick_agent_color(label, idx)
+            # Conservative width estimate for 12px bold sans-serif + 18px swatch/gap + 28px trailing padding
+            item_w = 18.0 + len(label) * 7.3 + 28.0
+            if cursor_x > pad_x and (cursor_x + item_w - 28.0) > max_legend_x:
+                row_idx += 1
+                cursor_x = float(pad_x)
+            ly = header_h + 12 + row_idx * legend_row_h
+            legend_placements.append((cursor_x, ly, color, label))
+            cursor_x += item_w
+        legend_rows = row_idx + 1
+    else:
+        legend_rows = 1
+
+    legend_h = legend_row_h * legend_rows + 14
+    chart_top = header_h + legend_h + 22
     chart_h = len(metric_specs) * group_h + 26
     kpi_top = chart_top + chart_h + 18
     kpi_h = 86
@@ -2126,7 +2147,7 @@ def render_eval_svg(
         basis_sub = f"{real_cnt}/{scorecard.total_scenarios} real windows"
     elif real_cnt > 0:
         basis_badge = f"HYBRID METROPT ({real_cnt} REAL / {fix_cnt} FIXTURE)"
-        basis_kpi = "MetroPT Real+Mix"
+        basis_kpi = "MetroPT-3 & -2"
         basis_sub = f"{real_cnt} real · {fix_cnt} CMMS/fixture"
     else:
         basis_badge = "METROPT-CALIBRATED REPLAY FIXTURES"
@@ -2142,19 +2163,28 @@ def render_eval_svg(
             backtest_summary.get("decision_latency_ms")
             or backtest_summary.get("solve_ms")
             or backtest_summary.get("world_milp_ms")
+            or backtest_summary.get("median_world_inference_ms")
         )
+        m2_bt = backtest_summary.get("metropt2_cross_year_milp_backtest") or {}
         savings_usd = (
             backtest_summary.get("estimated_savings_usd")
             or backtest_summary.get("total_savings_usd")
             or backtest_summary.get("savings_usd")
+            or m2_bt.get("savings_milp_vs_reactive_usd")
         )
         savings_pct = backtest_summary.get("savings_pct")
-        lat_str = f"{float(solve_ms):.1f} ms" if solve_ms is not None else "< 5 ms"
+        if solve_ms is not None:
+            s_val = float(solve_ms)
+            lat_str = f"{s_val:.2f} ms" if s_val < 1.0 else f"{s_val:.1f} ms"
+        else:
+            lat_str = "< 5 ms"
         if savings_usd is not None:
             sav_val = float(savings_usd)
             sav_str = f"${sav_val:,.0f} saved"
             if savings_pct is not None:
                 sav_str += f" ({float(savings_pct):.0f}%)"
+            elif m2_bt.get("savings_milp_vs_reactive_usd") == savings_usd:
+                sav_str += " (MetroPT-2)"
         elif savings_pct is not None:
             sav_str = f"{float(savings_pct):.1f}% backtest savings"
         else:
@@ -2178,20 +2208,14 @@ def render_eval_svg(
         f'  <line x1="{pad_x}" y1="76" x2="{width - pad_x}" y2="76" stroke="#e2e8f0" stroke-width="1"/>',
     ]
 
-    # Legend
-    if agents:
-        col_w = (width - 2 * pad_x) / min(4, max(1, n_agents))
-        for idx, agent in enumerate(agents):
-            color = _pick_agent_color(agent.agent_name, idx)
-            row = idx // 4
-            col = idx % 4
-            lx = pad_x + col * col_w
-            ly = header_h + 10 + row * 26
+    # Legend (flow-wrapped)
+    if legend_placements:
+        for lx, ly, color, label in legend_placements:
             parts.append(
                 f'  <rect x="{lx:.1f}" y="{ly - 10:.1f}" width="12" height="12" rx="3" fill="{color}"/>'
             )
             parts.append(
-                f'  <text x="{lx + 18:.1f}" y="{ly:.1f}" font-family="{font_family}" font-size="12" font-weight="600" fill="#1e293b">{_esc(agent.agent_name)}</text>'
+                f'  <text x="{lx + 18:.1f}" y="{ly:.1f}" font-family="{font_family}" font-size="12" font-weight="600" fill="#1e293b">{_esc(label)}</text>'
             )
     else:
         parts.append(
