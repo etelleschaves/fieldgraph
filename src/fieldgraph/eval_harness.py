@@ -2056,11 +2056,15 @@ def _pick_agent_color(agent_name: str, index: int) -> str:
         return "#64748b"
     if "unconstrained" in lower or "naive" in lower or "raw" in lower:
         return "#ef4444"
+    if ("hybrid" in lower or "routed" in lower) and (
+        "local" in lower or "m5" in lower or "qwen" in lower or "7b" in lower or "14b" in lower
+    ):
+        return "#059669"
     if "hybrid" in lower or "routed" in lower:
         return "#4f46e5"
     if "frontier" in lower or "gemini" in lower or "claude" in lower or "gpt" in lower:
         return "#0284c7"
-    if "local" in lower or "m5" in lower or "7b" in lower or "8b" in lower or "qwen" in lower:
+    if "local" in lower or "m5" in lower or "7b" in lower or "8b" in lower or "14b" in lower or "qwen" in lower:
         return "#059669"
     return _AGENT_PALETTE[index % len(_AGENT_PALETTE)]
 

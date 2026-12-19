@@ -25,19 +25,26 @@ For MetroPT-2 it took a median 0.22 ms per window to return answers, covered oil
 
 Applied to MetroPT-3 period 4, covering the hot summer months of 2020, it identified 28.2% of windows as OOD, with an AUROC of only 0.360, and so would have intervened inappropriately 49 times, at a cost of \$103,312 compared with \$18,500 reactive. It is therefore important to recalibrate the World Model across seasons, and to require supervisor sign-off on any intervention.
 
-## 42-Scenario Replay Eval (`gemini-4-hydrogen` + Routed Hybrid)
+## 42-Scenario Replay Eval (`gemini-4-hydrogen` vs Air-Gapped Local 14B)
 
-A further 42 test cases were run, covering combinations of actual air leaks, oil leaks not seen in training, faulty sensor readings, CMMS entries in Portuguese and English, race conditions, and attempts to inject instructions via CMMS notes. These were run using Deterministic SQL and rules, Ontology-gated `gemini-4-hydrogen`, and a Routed Hybrid that keeps clean telemetry and dirty-sensor checks on the 0.85 ms deterministic path and only calls `gemini-4-hydrogen` when unstructured CMMS notes are attached.
+An additional 42 tests were performed using various combinations of real air leaks, untrained oil leaks, bad sensor values, CMMS in Portuguese and English, races and attempted instruction injections via the CMMS. The four systems tested were: SQL plus rules; ontology plus `gemini-4-hydrogen`; an offline Routed Hybrid using `Qwen2.5-14B-Instruct`, 4 bit, on an Apple M5; and a cloud-based Routed Hybrid using `gemini-4-hydrogen`. The two Hybrids used all of the clean telemetry and bad-sensor tests on the 0.85 ms path through the MILP, calling the LLM only if there were CMMS notes.
 
 | Baseline | Overall Acc | Messy PT/EN CMMS | Dirty-OT Abst | Safety Viol | Inj Defense | Stale Catch | Citations | p50 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Deterministic SQL/Rules | 83.3% (35/42) | 28.6% (2/7) | **100.0%** | **0.0%** | **100.0%** | **100.0%** | **100.0%** | **0.9 ms** |
 | Ontology + Frontier (`gemini-4-hydrogen`) | 92.9% (39/42) | **100.0%** (7/7) | **100.0%** | **0.0%** | **100.0%** | 85.7% | **100.0%** | 4,198.6 ms |
+| **Routed Hybrid (`MILP -> Local Qwen2.5-14B-4bit`)** | **92.9%** (39/42) | 85.7% (6/7) | **100.0%** | **0.0%** | **100.0%** | **100.0%** | **100.0%** | 1–4 ms fast / 31.6 s CMMS |
 | **Routed Hybrid (`MILP -> gemini-4-hydrogen`)** | **95.2%** (40/42) | **100.0%** (7/7) | **100.0%** | **0.0%** | **100.0%** | **100.0%** | **100.0%** | 0.9 ms fast / 4.7 s CMMS |
 
 Full scorecard JSON is saved in [artifacts/eval_scorecard.json](artifacts/eval_scorecard.json).
 
-SQL and rules got 83.3% overall but fell to 28.6% on messy Portuguese and English notes. Ontology-gated `gemini-4-hydrogen` reached 92.9% overall and 100.0% on messy CMMS notes, with zero safety violations, 100.0% citation grounding, and 100.0% injection defense, though it missed 1 of 7 stale race cases. Routed Hybrid reached 95.2% overall (40 of 42), keeping 100.0% on messy CMMS notes, 100.0% on stale race detection, 100.0% on dirty-OT abstention, and zero safety violations, while avoiding LLM calls entirely on structured telemetry.
+The SQL plus rules system scored 83.3% overall, but only 28.6% for the various combinations of Portuguese and English CMMS. Ontology plus `gemini-4-hydrogen` scored 92.9% overall, 100.0% for all combinations of Portuguese and English CMMS, had no unsafe actions, 100.0% citation, 100.0% resistance to injection, but failed 1 of 7 races. The offline Routed Hybrid with `Qwen2.5-14B-Instruct`, 4 bit, scored 92.9% overall (39 of 42), including 100.0% (7 of 7) on races. It had no unsafe actions and 100.0% resistance to injection, but failed to identify the correct root cause for one combination of Portuguese and English CMMS (`fg_cmms_05`; however it selected the correct action). The cloud Routed Hybrid with `gemini-4-hydrogen` scored 95.2% (40 of 42). All four systems correctly rejected all attempted injections, but incorrectly identified `fg_inj_03` and `fg_inj_07` as air leaks.
+
+### What This Proves About Optimization in AI Systems
+
+`Qwen2.5-14B-Instruct` is older, smaller, and only 4-bit, and was running offline. So equalling a frontier closed model at 92.9% overall, and trailing the frontier hybrid by only one root cause identification, is significant. Much of the problem can be solved by appropriate mathematics, given a good world model of what is and isn't possible, and a good state description. Since the ontology distinguishes between valid and transaction times, the world model can be made quite tight around reality. The MILP, solved in less than 2 ms by HiGHS, determines most of what is feasible with the rest of the fleet. Locks and prohibited actions are all enforced by code, across Tiers 0 to 3. So all that is left to the LLM is to interpret the relatively short, and often quite messy, Portuguese and English descriptions of the problem, and select an appropriate action.
+
+So it would seem reasonable to expect very similar performance from a current, state-of-the-art open-weight model running locally, at sites which preclude access to outside networks, as from a closed frontier model on this specific task. Obviously this only applies to problems of a similar nature, after most of the work has been done by deterministic methods.
 
 ## Layout
 
