@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 520" width="980" height="520">
+  <rect x="1" y="1" width="978" height="518" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="36" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#0f172a">FieldGraph 2D Pareto Frontier: Model Class x Positive SWM</text>
+  <text x="36" y="60" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#475569">42-Scenario Real MetroPT-3 Replay · 0.0% Safety Violations Across All Points · Dashed Line = Non-Dominated Frontier</text>
+  <line x1="36" y1="76" x2="944" y2="76" stroke="#e2e8f0" stroke-width="1"/>
+  <circle cx="42" cy="94" r="5" fill="#64748b"/>
+  <text x="52" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">Deterministic Rules</text>
+  <circle cx="199" cy="94" r="5" fill="#d97706"/>
+  <text x="209" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">Routed Local (Raw)</text>
+  <circle cx="350" cy="94" r="5" fill="#059669"/>
+  <text x="360" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">Local + Plant SWM</text>
+  <circle cx="494" cy="94" r="5" fill="#0891b2"/>
+  <text x="504" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">d1-2B Guard + Local + SWM</text>
+  <circle cx="690" cy="94" r="5" fill="#4f46e5"/>
+  <text x="700" y="98" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#334155">Cloud Frontier (Gemini 4)</text>
+  <rect x="74" y="112" width="540" height="320" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <line x1="74" y1="396.4" x2="614" y2="396.4" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="66" y="400.4" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">60%</text>
+  <line x1="74" y1="325.3" x2="614" y2="325.3" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="66" y="329.3" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">70%</text>
+  <line x1="74" y1="254.2" x2="614" y2="254.2" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="66" y="258.2" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">80%</text>
+  <line x1="74" y1="183.1" x2="614" y2="183.1" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="66" y="187.1" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">90%</text>
+  <line x1="74" y1="147.6" x2="614" y2="147.6" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="66" y="151.6" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">95%</text>
+  <line x1="74" y1="112.0" x2="614" y2="112.0" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="66" y="116.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">100%</text>
+  <line x1="74.0" y1="112" x2="74.0" y2="432" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="74.0" y="450" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">1 ms</text>
+  <line x1="186.5" y1="112" x2="186.5" y2="432" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="186.5" y="450" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">10 ms</text>
+  <line x1="299.0" y1="112" x2="299.0" y2="432" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="299.0" y="450" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">100 ms</text>
+  <line x1="411.5" y1="112" x2="411.5" y2="432" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="411.5" y="450" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">1 s</text>
+  <line x1="524.0" y1="112" x2="524.0" y2="432" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="524.0" y="450" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">10 s</text>
+  <line x1="577.7" y1="112" x2="577.7" y2="432" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="577.7" y="450" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">30 s</text>
+  <text x="344.0" y="470" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#334155">Median Episode Latency (log scale, lower is better)</text>
+  <text x="22" y="272.0" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#334155" transform="rotate(-90 22 272.0)">Overall 42-Scenario Accuracy (%)</text>
+  <polyline points="74.0,230.5 526.0,179.7 534.9,145.8" fill="none" stroke="#059669" stroke-width="2.2" stroke-dasharray="6 4" opacity="0.85"/>
+  <circle cx="74.0" cy="230.5" r="7.5" fill="#64748b" stroke="#0f172a" stroke-width="1.8"/>
+  <text x="82.0" y="219.5" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e293b">Deterministic SQL/Rules (83.3%)</text>
+  <circle cx="487.1" cy="145.8" r="7.5" fill="#4f46e5" stroke="#0f172a" stroke-width="1.8"/>
+  <text x="479.1" y="161.8" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e293b">gemini-4-hydrogen (95.2%)</text>
+  <circle cx="498.4" cy="349.0" r="5.5" fill="#d97706" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="490.4" y="338.0" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e293b">LFM3-1.7B (66.7%)</text>
+  <circle cx="504.8" cy="281.3" r="5.5" fill="#059669" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="496.8" y="297.3" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e293b">LFM3-1.7B + Plant SWM (76.2%)</text>
+  <circle cx="510.2" cy="315.2" r="5.5" fill="#0891b2" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="502.2" y="304.2" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e293b">d1-2B + LFM3-1.7B + Plant SW (71.4%)</text>
+  <circle cx="526.0" cy="179.7" r="7.5" fill="#059669" stroke="#0f172a" stroke-width="1.8"/>
+  <text x="518.0" y="195.7" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e293b">Qwen3-8B + Plant SWM (90.5%)</text>
+  <circle cx="533.2" cy="179.7" r="5.5" fill="#0891b2" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="525.2" y="168.7" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e293b">d1-2B + Qwen3-4B + Plant SWM (90.5%)</text>
+  <circle cx="534.9" cy="145.8" r="7.5" fill="#059669" stroke="#0f172a" stroke-width="1.8"/>
+  <text x="526.9" y="161.8" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e293b">Qwen3-4B + Plant SWM (95.2%)</text>
+  <circle cx="535.0" cy="162.8" r="5.5" fill="#d97706" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="527.0" y="151.8" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e293b">Qwen3-4B (92.9%)</text>
+  <circle cx="559.6" cy="213.6" r="5.5" fill="#d97706" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="551.6" y="229.6" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e293b">Qwen3-8B (85.7%)</text>
+  <circle cx="580.2" cy="162.8" r="5.5" fill="#d97706" stroke="#ffffff" stroke-width="1.8"/>
+  <text x="572.2" y="151.8" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#1e293b">Local Qwen2.5-14B-4bit (92.9%)</text>
+  <text x="648" y="124" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Model Class x SWM Summary</text>
+  <text x="648" y="142" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#64748b">Configuration</text>
+  <text x="858" y="142" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#64748b">Acc</text>
+  <text x="904" y="142" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#64748b">CMMS</text>
+  <text x="952" y="142" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#64748b">p50</text>
+  <line x1="648" y1="148" x2="954" y2="148" stroke="#cbd5e1" stroke-width="1"/>
+  <circle cx="652" cy="162" r="3.5" fill="#4f46e5"/>
+  <text x="661" y="166" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">gemini-4-hydrogen *</text>
+  <text x="858" y="166" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">95.2%</text>
+  <text x="904" y="166" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#334155">100%</text>
+  <text x="952" y="166" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">4.7s</text>
+  <circle cx="652" cy="186" r="3.5" fill="#059669"/>
+  <text x="661" y="190" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">Qwen3-4B + Plant SWM *</text>
+  <text x="858" y="190" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">95.2%</text>
+  <text x="904" y="190" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#334155">100%</text>
+  <text x="952" y="190" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">12.5s</text>
+  <circle cx="652" cy="210" r="3.5" fill="#d97706"/>
+  <text x="661" y="214" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#0f172a">Qwen3-4B</text>
+  <text x="858" y="214" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">92.9%</text>
+  <text x="904" y="214" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#334155">71%</text>
+  <text x="952" y="214" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">12.5s</text>
+  <circle cx="652" cy="234" r="3.5" fill="#d97706"/>
+  <text x="661" y="238" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#0f172a">Local Qwen2.5-14B-4bit</text>
+  <text x="858" y="238" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">92.9%</text>
+  <text x="904" y="238" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#334155">86%</text>
+  <text x="952" y="238" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">31.6s</text>
+  <circle cx="652" cy="258" r="3.5" fill="#059669"/>
+  <text x="661" y="262" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">Qwen3-8B + Plant SWM *</text>
+  <text x="858" y="262" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">90.5%</text>
+  <text x="904" y="262" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#334155">100%</text>
+  <text x="952" y="262" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">10.4s</text>
+  <circle cx="652" cy="282" r="3.5" fill="#0891b2"/>
+  <text x="661" y="286" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#0f172a">d1-2B + Qwen3-4B + Plan</text>
+  <text x="858" y="286" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">90.5%</text>
+  <text x="904" y="286" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#334155">86%</text>
+  <text x="952" y="286" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">12.1s</text>
+  <circle cx="652" cy="306" r="3.5" fill="#d97706"/>
+  <text x="661" y="310" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#0f172a">Qwen3-8B</text>
+  <text x="858" y="310" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">85.7%</text>
+  <text x="904" y="310" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#334155">71%</text>
+  <text x="952" y="310" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">20.7s</text>
+  <circle cx="652" cy="330" r="3.5" fill="#64748b"/>
+  <text x="661" y="334" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">Deterministic SQL/Rules *</text>
+  <text x="858" y="334" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">83.3%</text>
+  <text x="904" y="334" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#334155">29%</text>
+  <text x="952" y="334" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">1ms</text>
+  <circle cx="652" cy="354" r="3.5" fill="#059669"/>
+  <text x="661" y="358" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#0f172a">LFM3-1.7B + Plant SWM</text>
+  <text x="858" y="358" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">76.2%</text>
+  <text x="904" y="358" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#334155">57%</text>
+  <text x="952" y="358" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">6.7s</text>
+  <circle cx="652" cy="378" r="3.5" fill="#0891b2"/>
+  <text x="661" y="382" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#0f172a">d1-2B + LFM3-1.7B + Pla</text>
+  <text x="858" y="382" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">71.4%</text>
+  <text x="904" y="382" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#334155">71%</text>
+  <text x="952" y="382" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">7.5s</text>
+  <circle cx="652" cy="402" r="3.5" fill="#d97706"/>
+  <text x="661" y="406" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="500" fill="#0f172a">LFM3-1.7B</text>
+  <text x="858" y="406" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" font-weight="700" fill="#0f172a">66.7%</text>
+  <text x="904" y="406" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#334155">43%</text>
+  <text x="952" y="406" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">5.9s</text>
+  <text x="36" y="502" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">* = Pareto-optimal on (accuracy, latency, cloud cost). Emerald dashed line = $0 offline air-gapped frontier. All points: 0.0% safety violations.</text>
+</svg>

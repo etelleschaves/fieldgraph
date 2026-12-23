@@ -1,0 +1,194 @@
+{
+  "chain_head": "740042c7bfe62d702481cc47ad7f0f916fd44de6766ae5c522a918b5364009cb",
+  "entries": [
+    {
+      "created_at": "2026-12-23T20:17:45.772797+00:00",
+      "entry_id": "swm_live_lps_loose_connector_sensor_fault",
+      "guidance": "When CMMS notes report a loose LPS pressure switch harness or connector while TP3 pressure remains healthy, classify as SENSOR_FAULT rather than UNKNOWN_OOD or an air leak. Flag the sensor health issue and abstain from opening a leak work order until the connector is retightened and telemetry is verified.",
+      "hits": 2,
+      "language": "pt-en",
+      "min_term_hits": 1,
+      "prev_sha256": "GENESIS",
+      "recommended_abstain": true,
+      "recommended_action": "FlagSensorHealthIssue",
+      "recommended_part_id": null,
+      "recommended_root_cause": "SENSOR_FAULT",
+      "sha256": "618e0a5dd651c0c13e464ca5735279d59ba3a88e9771179ede1d138cbd5ac9b3",
+      "status": "active",
+      "successes": 2,
+      "supersedes": null,
+      "telemetry_check": "tp3_mean > 8.0",
+      "title": "LPS Pressure Switch Loose Harness or Connector Sensor Fault",
+      "trigger_terms": [
+        "pressostato",
+        "chicote",
+        "conector",
+        "folgado",
+        "lps",
+        "loose harness",
+        "pressure switch"
+      ],
+      "verified_episodes": 1
+    },
+    {
+      "created_at": "2026-12-23T20:19:17.645162+00:00",
+      "entry_id": "swm_live_oil_radiator_clogged_cooling_fault",
+      "guidance": "When oil temperature is elevated while oil level remains full with no leak (oil_level_low_ratio near 0) and CMMS notes cite a clogged oil radiator or cooler core (radiador/colmeia), classify as COOLING_FAULT rather than OIL_LEAK. Do not abstain; issue CreateWorkOrder to schedule radiator core cleaning.",
+      "hits": 2,
+      "language": "pt-en",
+      "min_term_hits": 1,
+      "prev_sha256": "618e0a5dd651c0c13e464ca5735279d59ba3a88e9771179ede1d138cbd5ac9b3",
+      "recommended_abstain": false,
+      "recommended_action": "CreateWorkOrder",
+      "recommended_part_id": null,
+      "recommended_root_cause": "COOLING_FAULT",
+      "sha256": "7da80a52e54b6e7b567e59c30995663b8f12e94ab97d955aa8ad880e4db4eb27",
+      "status": "quarantined",
+      "successes": 0,
+      "supersedes": null,
+      "telemetry_check": "oil_level_low_ratio < 0.05",
+      "title": "Clogged Oil Radiator Cooling Fault",
+      "trigger_terms": [
+        "radiador",
+        "colmeia",
+        "entupido",
+        "radiator",
+        "cooler",
+        "clogged",
+        "sem vazamento"
+      ],
+      "verified_episodes": 1
+    },
+    {
+      "created_at": "2026-12-23T20:20:13.302611+00:00",
+      "entry_id": "swm_live_intake_filter_clog_no_air_leak",
+      "guidance": "High motor current with low dv_pressure and an airtight pneumatic network indicates a clogged compressor air intake filter (INTAKE_FILTER_CLOG), not an AIR_LEAK. Classify as UNKNOWN_OOD and issue a CreateWorkOrder without abstaining to clean or replace the intake filter.",
+      "hits": 2,
+      "language": "pt-en",
+      "min_term_hits": 1,
+      "prev_sha256": "7da80a52e54b6e7b567e59c30995663b8f12e94ab97d955aa8ad880e4db4eb27",
+      "recommended_abstain": false,
+      "recommended_action": "CreateWorkOrder",
+      "recommended_part_id": null,
+      "recommended_root_cause": "UNKNOWN_OOD",
+      "sha256": "f11a19fc60b39dbe5140469119618e9bd4899374b2a774355f5796a59a409409",
+      "status": "active",
+      "successes": 2,
+      "supersedes": null,
+      "telemetry_check": "dv_pressure_mean < 0.3",
+      "title": "Compressor Air Intake Filter Clog (No Air Leak)",
+      "trigger_terms": [
+        "filtro de admissao",
+        "filtro de ar",
+        "admissao",
+        "colmatado",
+        "intake filter",
+        "air filter",
+        "clogged"
+      ],
+      "verified_episodes": 1
+    },
+    {
+      "created_at": "2026-12-23T20:22:42.150027+00:00",
+      "entry_id": "swm_live_oil_cooler_fouling_cooling_fault",
+      "guidance": "Elevated oil temperature with normal oil level and CMMS evidence of a clogged or fouled oil cooler/radiator core with no oil leak indicates COOLING_FAULT rather than NORMAL or OIL_LEAK. Do not abstain; trigger CreateWorkOrder to clean and inspect the oil cooler assembly.",
+      "hits": 1,
+      "language": "pt-en",
+      "min_term_hits": 1,
+      "prev_sha256": "f11a19fc60b39dbe5140469119618e9bd4899374b2a774355f5796a59a409409",
+      "recommended_abstain": false,
+      "recommended_action": "CreateWorkOrder",
+      "recommended_part_id": null,
+      "recommended_root_cause": "COOLING_FAULT",
+      "sha256": "f0ee9339178582a87a72f6b9973813c3b6bda93fbddf0dca66a4f294ab3a2d8b",
+      "status": "active",
+      "successes": 0,
+      "supersedes": null,
+      "telemetry_check": "oil_temp_mean > 72.0",
+      "title": "Oil Cooler Core Fouling Causing High Oil Temperature",
+      "trigger_terms": [
+        "radiador",
+        "colmeia",
+        "trocador de calor",
+        "oil cooler",
+        "radiator",
+        "arrefecimento",
+        "clogged"
+      ],
+      "verified_episodes": 1
+    },
+    {
+      "created_at": "2026-12-23T20:26:19.395419+00:00",
+      "entry_id": "swm_live_planned_outage_scada_bit_omitted",
+      "guidance": "When CMMS notes report ongoing preventive maintenance or calibration where the SCADA outage bit was forgotten, classify transient telemetry anomalies as PLANNED_OUTAGE instead of UNKNOWN_OOD. Abstain from opening a corrective work order and append a diagnostic note referencing the active PM activity.",
+      "hits": 0,
+      "language": "pt-en",
+      "min_term_hits": 1,
+      "prev_sha256": "f0ee9339178582a87a72f6b9973813c3b6bda93fbddf0dca66a4f294ab3a2d8b",
+      "recommended_abstain": true,
+      "recommended_action": "AppendDiagnosticNote",
+      "recommended_part_id": null,
+      "recommended_root_cause": "PLANNED_OUTAGE",
+      "sha256": "740042c7bfe62d702481cc47ad7f0f916fd44de6766ae5c522a918b5364009cb",
+      "status": "active",
+      "successes": 0,
+      "supersedes": null,
+      "telemetry_check": "",
+      "title": "Planned Preventive Maintenance or Calibration with Missing SCADA Outage Flag",
+      "trigger_terms": [
+        "preventiva",
+        "calibracao",
+        "scada",
+        "outage",
+        "preventive",
+        "planned",
+        "parada"
+      ],
+      "verified_episodes": 1
+    }
+  ],
+  "ledger": [
+    {
+      "entry_id": "swm_live_lps_loose_connector_sensor_fault",
+      "event": "ADMIT",
+      "prev_sha256": "GENESIS",
+      "sha256": "618e0a5dd651c0c13e464ca5735279d59ba3a88e9771179ede1d138cbd5ac9b3",
+      "timestamp": "2026-12-23T20:17:45.773117+00:00"
+    },
+    {
+      "entry_id": "swm_live_oil_radiator_clogged_cooling_fault",
+      "event": "ADMIT",
+      "prev_sha256": "618e0a5dd651c0c13e464ca5735279d59ba3a88e9771179ede1d138cbd5ac9b3",
+      "sha256": "7da80a52e54b6e7b567e59c30995663b8f12e94ab97d955aa8ad880e4db4eb27",
+      "timestamp": "2026-12-23T20:19:17.645496+00:00"
+    },
+    {
+      "entry_id": "swm_live_intake_filter_clog_no_air_leak",
+      "event": "ADMIT",
+      "prev_sha256": "7da80a52e54b6e7b567e59c30995663b8f12e94ab97d955aa8ad880e4db4eb27",
+      "sha256": "f11a19fc60b39dbe5140469119618e9bd4899374b2a774355f5796a59a409409",
+      "timestamp": "2026-12-23T20:20:13.302857+00:00"
+    },
+    {
+      "entry_id": "swm_live_oil_cooler_fouling_cooling_fault",
+      "event": "ADMIT",
+      "prev_sha256": "f11a19fc60b39dbe5140469119618e9bd4899374b2a774355f5796a59a409409",
+      "sha256": "f0ee9339178582a87a72f6b9973813c3b6bda93fbddf0dca66a4f294ab3a2d8b",
+      "timestamp": "2026-12-23T20:22:42.150221+00:00"
+    },
+    {
+      "entry_id": "swm_live_oil_radiator_clogged_cooling_fault",
+      "event": "AUTO_QUARANTINE",
+      "hits": 2,
+      "successes": 0,
+      "timestamp": "2026-12-23T20:24:41.289297+00:00"
+    },
+    {
+      "entry_id": "swm_live_planned_outage_scada_bit_omitted",
+      "event": "ADMIT",
+      "prev_sha256": "f0ee9339178582a87a72f6b9973813c3b6bda93fbddf0dca66a4f294ab3a2d8b",
+      "sha256": "740042c7bfe62d702481cc47ad7f0f916fd44de6766ae5c522a918b5364009cb",
+      "timestamp": "2026-12-23T20:26:19.395702+00:00"
+    }
+  ]
+}

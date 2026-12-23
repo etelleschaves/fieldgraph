@@ -974,6 +974,21 @@ def eval_cmd(
         "--d1-model",
         help="Model alias for LiquidAI/d1-2B /v1/systemone.",
     ),
+    surgical_context: bool = typer.Option(
+        False,
+        "--surgical-context",
+        help="Enable commanlegis-style surgical prompt compilation (~60% fewer tokens) on local agents.",
+    ),
+    routed_only: bool = typer.Option(
+        False,
+        "--routed-only",
+        help="Skip the unrouted Ontology+Local baseline to speed up multi-model Pareto sweeps.",
+    ),
+    skip_swm_without_d1: bool = typer.Option(
+        False,
+        "--skip-swm-without-d1",
+        help="When both --enable-swm and --d1-url are set, skip the intermediate SWM-only row.",
+    ),
     frontier_url: str | None = typer.Option(None, "--frontier-url", help="Optional frontier API base URL."),
     frontier_model: str | None = typer.Option(None, "--frontier-model", help="Optional frontier model name."),
     gemini_model: str | None = typer.Option(
@@ -1061,22 +1076,25 @@ def eval_cmd(
                 llm_client=c,
                 store=store,
             )
-        agent_factories[f"Ontology + Local ({short_local})"] = lambda store, engine, c=local_client: OntologyTriageAgent(
-            llm_client=c,
-            store=store,
-            action_engine=engine,
-            corpus=corpus,
-            world_model=wm,
-        )
+        if not routed_only:
+            agent_factories[f"Ontology + Local ({short_local})"] = lambda store, engine, c=local_client: OntologyTriageAgent(
+                llm_client=c,
+                store=store,
+                action_engine=engine,
+                corpus=corpus,
+                world_model=wm,
+                surgical_context=surgical_context,
+            )
         agent_factories[f"Routed Hybrid (MILP -> {short_local})"] = lambda store, engine, c=local_client: RoutedHybridAgent(
             llm_client=c,
             store=store,
             action_engine=engine,
             corpus=corpus,
             world_model=wm,
+            surgical_context=surgical_context,
         )
         swm_store = default_plant_swm(persist_dir=swm_dir) if (enable_swm or swm_dir is not None) else None
-        if swm_store is not None:
+        if swm_store is not None and not (skip_swm_without_d1 and d1_url):
             agent_factories[
                 f"Routed Hybrid (MILP -> {short_local} + Plant SWM)"
             ] = lambda store, engine, c=local_client, s=swm_store: RoutedHybridAgent(
@@ -1086,6 +1104,7 @@ def eval_cmd(
                 corpus=corpus,
                 world_model=wm,
                 swm_store=s,
+                surgical_context=surgical_context,
             )
         if d1_url:
             d1_client = D1SystemOneClient(base_url=d1_url, model=d1_model)
@@ -1100,6 +1119,7 @@ def eval_cmd(
                 world_model=wm,
                 swm_store=s,
                 d1_client=d,
+                surgical_context=surgical_context,
             )
     if gemini_model and not frontier_model:
         frontier_url = frontier_url or "https://generativelanguage.googleapis.com/v1beta/openai"
@@ -1178,6 +1198,147 @@ def eval_cmd(
         )
     console.print(table)
     console.print(f"Scorecard: {scorecard_path} | Chart: {svg_path}")
+
+
+@app.command(name="eval-online-swm")
+def eval_online_swm_cmd(
+    data_dir: Path = typer.Option(Path("data"), "--data-dir", help="Directory containing MetroPT datasets."),
+    out_dir: Path = typer.Option(
+        Path("artifacts/online_swm"),
+        "--out-dir",
+        help="Output directory for online SWM learning curve JSON, SVG, and compiled SWM store.",
+    ),
+    model: Path | None = typer.Option(
+        None,
+        "--model",
+        help="Optional trained Conformal World Model JSON artifact.",
+    ),
+    local_url: str = typer.Option(
+        "http://127.0.0.1:8080/v1",
+        "--local-url",
+        help="Local OpenAI-compatible Apprentice server URL.",
+    ),
+    local_model: str = typer.Option(
+        "Qwen/Qwen3-4B",
+        "--local-model",
+        help="Local Apprentice model name.",
+    ),
+    d1_url: str | None = typer.Option(
+        None,
+        "--d1-url",
+        help="Optional local LiquidAI/d1-2B /v1/systemone URL for zero-token injection guard.",
+    ),
+    compiler_mode: str = typer.Option(
+        "supervisor",
+        "--compiler",
+        help="SWM compiler on local misses: 'supervisor' (deterministic HITL) or 'agy' (live Gemini 4).",
+    ),
+    surgical_context: bool = typer.Option(
+        True,
+        "--surgical-context/--full-context",
+        help="Enable surgical prompt compilation.",
+    ),
+) -> None:
+    """Run the 3-wave online Master->Apprentice SWM continual learning campaign from an EMPTY SWM."""
+    from rich.console import Console
+    from rich.table import Table
+
+    from fieldgraph.agent import OpenAICompatibleClient
+    from fieldgraph.d1_client import D1SystemOneClient
+    from fieldgraph.metropt import METROPT2_FAILURES, METROPT3_FAILURES, extract_feature_windows
+    from fieldgraph.online_swm import (
+        AgyFrontierMasterCompiler,
+        SupervisorOracleCompiler,
+        build_online_swm_waves,
+        render_online_swm_svg,
+        run_online_swm_learning,
+    )
+    from fieldgraph.world_model import ConformalWorldModel
+
+    console = Console()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    wm: ConformalWorldModel | None = None
+    for wm_path in [p for p in (model, Path("artifacts/world_model.json")) if p is not None]:
+        if wm_path.exists():
+            wm = ConformalWorldModel.load(wm_path)
+            break
+
+    m3_windows = None
+    m2_windows = None
+    m3_pq = data_dir / "metropt3.parquet"
+    m2_pq = data_dir / "metropt2.parquet"
+    if m3_pq.exists():
+        all_m3 = extract_feature_windows(m3_pq, dataset="metropt3", window_minutes=30, stride_minutes=30)
+        ep_wins = [
+            w for w in all_m3 if any(ep.start_time <= w.window_end <= ep.end_time for ep in METROPT3_FAILURES)
+        ]
+        m3_windows = ep_wins[:20] if ep_wins else all_m3[:20]
+    if m2_pq.exists():
+        all_m2 = extract_feature_windows(m2_pq, dataset="metropt2", window_minutes=30, stride_minutes=30)
+        oil_ep = METROPT2_FAILURES[1]
+        oil_wins = [w for w in all_m2 if oil_ep.start_time <= w.window_end <= oil_ep.end_time]
+        m2_windows = oil_wins[:20] if oil_wins else all_m2[:20]
+
+    waves = build_online_swm_waves(metropt3_windows=m3_windows, metropt2_windows=m2_windows)
+    client = OpenAICompatibleClient(
+        base_url=local_url, api_key="local-airgapped", model=local_model, timeout_s=90.0
+    )
+    d1_client = D1SystemOneClient(base_url=d1_url) if d1_url else None
+    compiler = AgyFrontierMasterCompiler() if compiler_mode == "agy" else SupervisorOracleCompiler()
+
+    def _log_ep(rec: Any) -> None:
+        tag = "LOCAL PASS" if rec.local_passed else (
+            f"ESCALATED -> +{rec.compiled_playbook_id}" if rec.compiled_playbook_id else "ESCALATED"
+        )
+        console.print(
+            f"[dim][W{rec.wave_idx}][/dim] {rec.scenario_id} -> {tag} "
+            f"(swm={rec.swm_matched_ids}, {rec.local_latency_ms:.0f} ms)"
+        )
+
+    swm_persist = out_dir / "compiled_swm"
+    if swm_persist.exists():
+        import shutil as _shutil
+
+        _shutil.rmtree(swm_persist)
+
+    report, _ = run_online_swm_learning(
+        llm_client=client,
+        world_model=wm,
+        d1_client=d1_client,
+        compiler=compiler,
+        waves=waves,
+        swm_dir=swm_persist,
+        surgical_context=surgical_context,
+        on_episode=_log_ep,
+    )
+    json_path = out_dir / "online_swm_learning_curve.json"
+    svg_path = out_dir / "online_swm_learning_curve.svg"
+    json_path.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+    render_online_swm_svg(report, svg_path)
+
+    table = Table(title=f"Online SWM Continual Learning ({local_model} | {compiler.name})")
+    table.add_column("Wave", style="bold")
+    table.add_column("Local Acc", justify="right")
+    table.add_column("Escalations", justify="right")
+    table.add_column("Local Share", justify="right")
+    table.add_column("Active SWM", justify="right")
+    table.add_column("Cloud Cost ($)", justify="right")
+    table.add_column("p50 ms", justify="right")
+    for wv in report.waves:
+        table.add_row(
+            wv.wave_name,
+            f"{wv.local_accuracy_pct:.1f}% ({wv.local_passed}/{wv.total_episodes})",
+            str(wv.escalations),
+            f"{wv.local_share_pct:.1f}%",
+            str(wv.active_swm_count_end),
+            f"${wv.wave_cloud_cost_usd:.4f}",
+            f"{wv.median_local_latency_ms:.1f}",
+        )
+    console.print(table)
+    console.print(
+        f"Chain Verified: {report.swm_chain_verified} | Poison Blocked: {report.poison_attempts_blocked} | "
+        f"Total Savings: {report.cost_savings_pct:.1f}% | JSON: {json_path} | SVG: {svg_path}"
+    )
 
 
 @app.command(name="serve")

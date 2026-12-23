@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 420" width="920" height="420">
+  <rect x="1" y="1" width="918" height="418" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="36" y="40" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#0f172a">FieldGraph Online Master-to-Apprentice SWM Learning Curve</text>
+  <text x="36" y="62" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" fill="#475569">Apprentice: Qwen/Qwen3-4B · Compiler: agy:gemini-4-neon-high · Empty SWM -&gt; 5 Compiled Playbooks (SHA-256 Chain Verified: True)</text>
+  <line x1="36" y1="78" x2="884" y2="78" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="36" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Wave 1 (Cold Start — Empty SWM)</text>
+  <text x="36" y="134" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">SWM active: 3 · Escalations: 3/10 · Cost: $0.0089</text>
+  <rect x="360" y="106" width="290" height="15" rx="4" fill="#f1f5f9"/>
+  <rect x="360" y="106" width="203.0" height="15" rx="4" fill="#059669"/>
+  <text x="660" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#059669">70.0% local acc</text>
+  <rect x="360" y="126" width="290" height="15" rx="4" fill="#f1f5f9"/>
+  <rect x="360" y="126" width="203.0" height="15" rx="4" fill="#4f46e5"/>
+  <text x="660" y="138" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#4f46e5">70.0% local share</text>
+  <text x="36" y="184" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Wave 2 (Paraphrased Shift — Learned SWM)</text>
+  <text x="36" y="200" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">SWM active: 4 · Escalations: 1/10 · Cost: $0.0029</text>
+  <rect x="360" y="172" width="290" height="15" rx="4" fill="#f1f5f9"/>
+  <rect x="360" y="172" width="261.0" height="15" rx="4" fill="#059669"/>
+  <text x="660" y="184" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#059669">90.0% local acc</text>
+  <rect x="360" y="192" width="290" height="15" rx="4" fill="#f1f5f9"/>
+  <rect x="360" y="192" width="261.0" height="15" rx="4" fill="#4f46e5"/>
+  <text x="660" y="204" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#4f46e5">90.0% local share</text>
+  <text x="36" y="250" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#0f172a">Wave 3 (Cross-Shift Variants — Mature SWM)</text>
+  <text x="36" y="266" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">SWM active: 4 · Escalations: 2/10 · Cost: $0.0059</text>
+  <rect x="360" y="238" width="290" height="15" rx="4" fill="#f1f5f9"/>
+  <rect x="360" y="238" width="232.0" height="15" rx="4" fill="#059669"/>
+  <text x="660" y="250" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#059669">80.0% local acc</text>
+  <rect x="360" y="258" width="290" height="15" rx="4" fill="#f1f5f9"/>
+  <rect x="360" y="258" width="232.0" height="15" rx="4" fill="#4f46e5"/>
+  <text x="660" y="270" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#4f46e5">80.0% local share</text>
+  <rect x="36.0" y="326" width="201.5" height="74" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="48.0" y="346" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#64748b">TOTAL EPISODES</text>
+  <text x="48.0" y="372" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="800" fill="#0f172a">30</text>
+  <text x="48.0" y="389" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">3 shift waves</text>
+  <rect x="251.5" y="326" width="201.5" height="74" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="263.5" y="346" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#64748b">PLAYBOOKS LEARNED</text>
+  <text x="263.5" y="372" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="800" fill="#059669">5</text>
+  <text x="263.5" y="389" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">0 seeded -&gt; online compiled</text>
+  <rect x="467.0" y="326" width="201.5" height="74" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="479.0" y="346" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#64748b">SWM POISON BLOCKED</text>
+  <text x="479.0" y="372" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="800" fill="#0891b2">3</text>
+  <text x="479.0" y="389" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">Tier-3 / injection gate</text>
+  <rect x="682.5" y="326" width="201.5" height="74" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="694.5" y="346" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" fill="#64748b">CLOUD COST SAVED</text>
+  <text x="694.5" y="372" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="19" font-weight="800" fill="#4f46e5">93.0%</text>
+  <text x="694.5" y="389" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="10" fill="#475569">$0.0177 vs $0.2550</text>
+</svg>
