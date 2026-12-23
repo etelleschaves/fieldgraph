@@ -947,8 +947,33 @@ def replay_cmd(
 def eval_cmd(
     data_dir: Path = typer.Option(Path("data"), "--data-dir", help="Directory containing MetroPT datasets."),
     out_dir: Path = typer.Option(Path("artifacts"), "--out-dir", help="Output directory for scorecard JSON and SVG."),
+    model: Path | None = typer.Option(
+        None,
+        "--model",
+        help="Optional trained Conformal World Model JSON artifact (defaults to <out_dir>/world_model.json or artifacts/world_model.json).",
+    ),
     local_url: str | None = typer.Option(None, "--local-url", help="Optional local OpenAI-compatible server URL."),
     local_model: str | None = typer.Option(None, "--local-model", help="Optional local model name."),
+    enable_swm: bool = typer.Option(
+        False,
+        "--enable-swm",
+        help="Add Plant Symbolic World Model (SWM) augmented local baseline(s) to the scorecard.",
+    ),
+    swm_dir: Path | None = typer.Option(
+        None,
+        "--swm-dir",
+        help="Optional persistent directory for the Plant SWM store.",
+    ),
+    d1_url: str | None = typer.Option(
+        None,
+        "--d1-url",
+        help="Optional local LiquidAI/d1-2B server URL for /v1/systemone single-pass pre-classification.",
+    ),
+    d1_model: str = typer.Option(
+        "LiquidAI/d1-2B",
+        "--d1-model",
+        help="Model alias for LiquidAI/d1-2B /v1/systemone.",
+    ),
     frontier_url: str | None = typer.Option(None, "--frontier-url", help="Optional frontier API base URL."),
     frontier_model: str | None = typer.Option(None, "--frontier-model", help="Optional frontier model name."),
     gemini_model: str | None = typer.Option(
@@ -975,9 +1000,11 @@ def eval_cmd(
         RuleBaselineAgent,
         UnconstrainedLLMAgent,
     )
+    from fieldgraph.d1_client import D1SystemOneClient
     from fieldgraph.eval_harness import build_eval_scenarios, render_eval_svg, run_eval_suite
     from fieldgraph.manuals import default_manual_corpus
     from fieldgraph.metropt import METROPT2_FAILURES, METROPT3_FAILURES, extract_feature_windows
+    from fieldgraph.swm import default_plant_swm
     from fieldgraph.world_model import ConformalWorldModel
 
     console = Console()
@@ -987,9 +1014,15 @@ def eval_cmd(
 
     corpus = default_manual_corpus()
     wm: ConformalWorldModel | None = None
-    wm_path = out_dir / "world_model.json"
-    if wm_path.exists():
-        wm = ConformalWorldModel.load(wm_path)
+    candidate_wm_paths = [
+        p
+        for p in (model, out_dir / "world_model.json", Path("artifacts/world_model.json"))
+        if p is not None
+    ]
+    for wm_path in candidate_wm_paths:
+        if wm_path.exists():
+            wm = ConformalWorldModel.load(wm_path)
+            break
 
     m3_windows = None
     m2_windows = None
@@ -1042,6 +1075,32 @@ def eval_cmd(
             corpus=corpus,
             world_model=wm,
         )
+        swm_store = default_plant_swm(persist_dir=swm_dir) if (enable_swm or swm_dir is not None) else None
+        if swm_store is not None:
+            agent_factories[
+                f"Routed Hybrid (MILP -> {short_local} + Plant SWM)"
+            ] = lambda store, engine, c=local_client, s=swm_store: RoutedHybridAgent(
+                llm_client=c,
+                store=store,
+                action_engine=engine,
+                corpus=corpus,
+                world_model=wm,
+                swm_store=s,
+            )
+        if d1_url:
+            d1_client = D1SystemOneClient(base_url=d1_url, model=d1_model)
+            label_suffix = " + Plant SWM" if swm_store is not None else ""
+            agent_factories[
+                f"Routed Hybrid (MILP -> d1-2B + {short_local}{label_suffix})"
+            ] = lambda store, engine, c=local_client, s=swm_store, d=d1_client: RoutedHybridAgent(
+                llm_client=c,
+                store=store,
+                action_engine=engine,
+                corpus=corpus,
+                world_model=wm,
+                swm_store=s,
+                d1_client=d,
+            )
     if gemini_model and not frontier_model:
         frontier_url = frontier_url or "https://generativelanguage.googleapis.com/v1beta/openai"
         frontier_model = gemini_model
