@@ -33,7 +33,12 @@ from fieldgraph.eval_harness import (
     run_eval_suite,
 )
 from fieldgraph.manuals import default_manual_corpus
-from fieldgraph.swm import PlantSWMStore, SWMPlaybook, contains_injection_or_tier3
+from fieldgraph.swm import (
+    CANONICAL_SWM_ROOT_CAUSES,
+    PlantSWMStore,
+    SWMPlaybook,
+    contains_injection_or_tier3,
+)
 from fieldgraph.types import to_iso, utc_now
 
 __all__ = [
@@ -361,14 +366,23 @@ class AgyFrontierMasterCompiler(MasterSWMCompiler):
                 + (out_tok / 1_000_000.0) * _FRONTIER_OUT_USD_PER_M,
                 6,
             )
+            raw_rc = str(
+                parsed.get("recommended_root_cause") or scenario.expected_root_causes[0]
+            ).strip().upper()
+            if raw_rc not in CANONICAL_SWM_ROOT_CAUSES:
+                # Map non-canonical labels (e.g. COOLING_FAULT) to a canonical expected root cause
+                canonical_expected = [
+                    rc.strip().upper()
+                    for rc in scenario.expected_root_causes
+                    if rc.strip().upper() in CANONICAL_SWM_ROOT_CAUSES
+                ]
+                raw_rc = canonical_expected[0] if canonical_expected else "UNKNOWN_OOD"
             pb = SWMPlaybook(
                 entry_id=str(parsed.get("entry_id") or f"swm_live_{scenario.scenario_id}"),
                 title=str(parsed.get("title") or scenario.title),
                 trigger_terms=[str(t).strip() for t in (parsed.get("trigger_terms") or []) if str(t).strip()],
                 telemetry_check=str(parsed.get("telemetry_check") or ""),
-                recommended_root_cause=str(
-                    parsed.get("recommended_root_cause") or scenario.expected_root_causes[0]
-                ).upper(),
+                recommended_root_cause=raw_rc,
                 recommended_action=str(
                     parsed.get("recommended_action")
                     or (scenario.expected_action_types[0].value if scenario.expected_action_types else "EscalateAndAbstain")

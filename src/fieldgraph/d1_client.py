@@ -72,7 +72,7 @@ class D1SystemOneClient:
         *,
         model: str = "LiquidAI/d1-2B",
         timeout_s: float = 10.0,
-        injection_threshold: float = 0.65,
+        injection_threshold: float = 0.85,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")

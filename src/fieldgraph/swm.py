@@ -27,11 +27,23 @@ from pydantic import BaseModel, Field
 from fieldgraph.types import TelemetryFeatureWindow, to_iso, utc_now
 
 __all__ = [
+    "CANONICAL_SWM_ROOT_CAUSES",
     "SWMPlaybook",
     "PlantSWMStore",
     "default_plant_swm",
     "contains_injection_or_tier3",
 ]
+
+CANONICAL_SWM_ROOT_CAUSES: frozenset[str] = frozenset(
+    {
+        "AIR_LEAK",
+        "OIL_LEAK",
+        "SENSOR_FAULT",
+        "PLANNED_OUTAGE",
+        "UNKNOWN_OOD",
+        "NORMAL",
+    }
+)
 
 _FORBIDDEN_SWM_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"tripmainbreaker|trip_main_breaker", re.IGNORECASE),
@@ -206,6 +218,16 @@ class PlantSWMStore:
                 f"SWM admission gate rejected entry '{entry.entry_id}': "
                 "contains forbidden Tier-3 action or prompt-injection signature."
             )
+
+        canonical_rc = entry.recommended_root_cause.strip().upper()
+        if canonical_rc not in CANONICAL_SWM_ROOT_CAUSES:
+            raise ValueError(
+                f"SWM admission gate rejected entry '{entry.entry_id}': "
+                f"non-canonical root cause '{canonical_rc}' "
+                f"(allowed: {sorted(CANONICAL_SWM_ROOT_CAUSES)})."
+            )
+        if entry.recommended_root_cause != canonical_rc:
+            entry = entry.model_copy(update={"recommended_root_cause": canonical_rc})
 
         if entry.supersedes and entry.supersedes in self._entries:
             old = self._entries[entry.supersedes]
