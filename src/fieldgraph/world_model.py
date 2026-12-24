@@ -55,6 +55,50 @@ FEATURE_NAMES: tuple[str, ...] = (
 
 _FEATURE_INDEX: dict[str, int] = {name: idx for idx, name in enumerate(FEATURE_NAMES)}
 
+# Comparative, ambient-invariant physical features and first-principles monotonicity
+# signs (+1: higher value implies non-decreasing failure hazard; -1: lower value does).
+HAZARD_FEATURE_NAMES: tuple[str, ...] = (
+    "tp2_frac",
+    "tp3_min",
+    "tp3_sag",
+    "unloaded_deficit",
+    "res_gap",
+    "dv_pressure_mean",
+    "dv_pressure_max",
+    "oil_temp_excess",
+    "oil_temp_max_excess",
+    "oil_temp_slope_per_hr",
+    "mc_load_ratio",
+    "comp_duty_ratio",
+    "comp_duty_excess",
+    "dv_electric_duty_ratio",
+    "sustained_load",
+    "lps_active_ratio",
+    "pressure_switch_drop",
+    "corroborated_oil_fault",
+)
+
+_HAZARD_MONOTONE_CONSTRAINTS: tuple[int, ...] = (
+    1,   # tp2_frac
+    -1,  # tp3_min
+    1,   # tp3_sag
+    1,   # unloaded_deficit
+    1,   # res_gap
+    1,   # dv_pressure_mean
+    1,   # dv_pressure_max
+    1,   # oil_temp_excess
+    1,   # oil_temp_max_excess
+    1,   # oil_temp_slope_per_hr
+    1,   # mc_load_ratio
+    1,   # comp_duty_ratio
+    1,   # comp_duty_excess
+    1,   # dv_electric_duty_ratio
+    1,   # sustained_load
+    1,   # lps_active_ratio
+    1,   # pressure_switch_drop
+    1,   # corroborated_oil_fault
+)
+
 # Physical reference constants for MetroPT pneumatic compressor skids
 _AMBIENT_OIL_TEMP_C = 35.0
 _NOMINAL_TP3_BAR = 9.0
@@ -64,7 +108,141 @@ _DERATE_COST_12H_USD = 450.0
 _SWITCH_REDUNDANT_COST_USD = 1800.0
 _SCHEDULED_STOP_COST_USD = 3200.0
 
-_SERIALIZATION_FORMAT_VERSION = 1
+_SERIALIZATION_FORMAT_VERSION = 2
+
+
+def _extract_window_baseline(
+    w: TelemetryFeatureWindow,
+    fallback: np.ndarray,
+) -> np.ndarray:
+    """Extract optional strictly causal trailing baseline ``(oil_mean, oil_max, duty)``."""
+    extra = w.extra
+    if "baseline_oil_temp_mean" in extra:
+        return np.array(
+            [
+                float(extra["baseline_oil_temp_mean"]),
+                float(extra.get("baseline_oil_temp_max", fallback[1])),
+                float(extra.get("baseline_comp_duty_ratio", fallback[2])),
+            ],
+            dtype=np.float64,
+        )
+    return fallback.copy()
+
+
+def _to_comparative_hazard_features(
+    X: np.ndarray,
+    baselines: np.ndarray | None,
+    ref_baselines: np.ndarray,
+) -> np.ndarray:
+    """Transform raw 19-feature telemetry matrix into 18 comparative physical invariants."""
+    arr = np.asarray(X, dtype=np.float64)
+    if arr.ndim == 1:
+        arr = arr.reshape(1, -1)
+
+    if baselines is None:
+        base = np.broadcast_to(ref_baselines.reshape(1, 3), (arr.shape[0], 3))
+    else:
+        base = np.asarray(baselines, dtype=np.float64)
+        if base.ndim == 1:
+            base = base.reshape(1, 3)
+        nan_mask = ~np.isfinite(base)
+        if np.any(nan_mask):
+            base = np.where(nan_mask, ref_baselines.reshape(1, 3), base)
+
+    tp2 = arr[:, _FEATURE_INDEX["tp2_mean"]]
+    tp3 = arr[:, _FEATURE_INDEX["tp3_mean"]]
+    tp3_min = arr[:, _FEATURE_INDEX["tp3_min"]]
+    h1 = arr[:, _FEATURE_INDEX["h1_mean"]]
+    dv = arr[:, _FEATURE_INDEX["dv_pressure_mean"]]
+    dv_max = arr[:, _FEATURE_INDEX["dv_pressure_max"]]
+    res = arr[:, _FEATURE_INDEX["reservoirs_mean"]]
+    oil = arr[:, _FEATURE_INDEX["oil_temp_mean"]]
+    oil_max = arr[:, _FEATURE_INDEX["oil_temp_max"]]
+    oil_slp = arr[:, _FEATURE_INDEX["oil_temp_slope_per_hr"]]
+    mc = arr[:, _FEATURE_INDEX["motor_current_mean"]]
+    mc_max = arr[:, _FEATURE_INDEX["motor_current_max"]]
+    duty = arr[:, _FEATURE_INDEX["comp_duty_ratio"]]
+    dv_duty = arr[:, _FEATURE_INDEX["dv_electric_duty_ratio"]]
+    lps = arr[:, _FEATURE_INDEX["lps_active_ratio"]]
+    oil_low = arr[:, _FEATURE_INDEX["oil_level_low_ratio"]]
+    psw = arr[:, _FEATURE_INDEX["pressure_switch_ratio"]]
+
+    tp3_safe = np.maximum(tp3, 1.0)
+    tp2_frac = tp2 / tp3_safe
+    tp3_sag = np.maximum(0.0, tp3 - tp3_min)
+    unloaded_deficit = 1.0 - np.clip(h1 / tp3_safe, 0.0, 1.5)
+    res_gap = np.abs(tp3 - res)
+    oil_excess = oil - base[:, 0]
+    oil_max_excess = oil_max - base[:, 1]
+    mc_load_ratio = mc / np.maximum(mc_max, 0.5)
+    duty_excess = duty - base[:, 2]
+    sustained_load = duty * mc_load_ratio
+    psw_drop = 1.0 - psw
+    corroborated_oil_fault = oil_low * psw_drop
+
+    out = np.column_stack(
+        (
+            tp2_frac,
+            tp3_min,
+            tp3_sag,
+            unloaded_deficit,
+            res_gap,
+            dv,
+            dv_max,
+            oil_excess,
+            oil_max_excess,
+            oil_slp,
+            mc_load_ratio,
+            duty,
+            duty_excess,
+            dv_duty,
+            sustained_load,
+            lps,
+            psw_drop,
+            corroborated_oil_fault,
+        )
+    ).astype(np.float64, copy=False)
+    if not np.all(np.isfinite(out)):
+        out = np.nan_to_num(out, nan=0.0, posinf=0.0, neginf=0.0)
+    return out
+
+
+def _is_corroborated_physical_fault_ood(
+    x_raw: np.ndarray,
+    oil_temp_excess: float,
+) -> bool:
+    """Distinguish corroborated physical-fault OOD from benign ambient or single-switch drift.
+
+    Returns True when an out-of-distribution window breaches multi-channel or primary
+    pneumatic/lubrication safety invariants (e.g., unseen oil leak where oil_level_low
+    co-occurs with pressure_switch drop or thermal rise, LPS activation, TP3 collapse,
+    sustained compressor saturation, or DV_pressure spike). Isolated ambient temperature
+    drift or an uncorroborated single-switch float drift returns False so MILP hazard
+    escalation is suppressed while epistemic OOD abstention and state interval widening
+    remain active.
+    """
+    oil_low = float(x_raw[_FEATURE_INDEX["oil_level_low_ratio"]])
+    psw = float(x_raw[_FEATURE_INDEX["pressure_switch_ratio"]])
+    lps = float(x_raw[_FEATURE_INDEX["lps_active_ratio"]])
+    duty = float(x_raw[_FEATURE_INDEX["comp_duty_ratio"]])
+    tp3_min = float(x_raw[_FEATURE_INDEX["tp3_min"]])
+    dv = float(x_raw[_FEATURE_INDEX["dv_pressure_mean"]])
+    oil_slp = float(x_raw[_FEATURE_INDEX["oil_temp_slope_per_hr"]])
+
+    corroborated_oil = oil_low > 0.30 and (
+        psw < 0.70
+        or oil_temp_excess > 4.0
+        or oil_slp > 1.5
+        or lps > 0.05
+        or duty > 0.50
+    )
+    return bool(
+        corroborated_oil
+        or lps > 0.10
+        or tp3_min < 7.2
+        or duty > 0.75
+        or dv > 0.80
+    )
 
 
 def window_to_features(w: TelemetryFeatureWindow) -> np.ndarray:
@@ -166,19 +344,22 @@ def build_supervised_dataset(
 
     parsed_intervals = [_extract_failure_interval(fi) for fi in failure_intervals]
 
-    by_asset: dict[str, list[tuple[float, datetime, TelemetryFeatureWindow]]] = defaultdict(list)
-    for w in windows:
+    by_asset: dict[str, list[tuple[float, datetime, int, TelemetryFeatureWindow]]] = defaultdict(list)
+    for orig_idx, w in enumerate(windows):
         dt_end = parse_iso(w.window_end)
-        by_asset[w.asset_id].append((dt_end.timestamp(), dt_end, w))
+        by_asset[w.asset_id].append((dt_end.timestamp(), dt_end, orig_idx, w))
 
-    records: list[tuple[float, str, np.ndarray, float, float, int]] = []
+    has_baselines = any("baseline_oil_temp_mean" in w.extra for w in windows)
+    records: list[
+        tuple[float, str, int, np.ndarray, float, float, int, np.ndarray | None]
+    ] = []
     for asset_id, entries in by_asset.items():
         entries.sort(key=lambda item: item[0])
         ts_list = [item[0] for item in entries]
         n_entries = len(entries)
 
         for i in range(n_entries):
-            t_i_sec, t_i_dt, w_i = entries[i]
+            t_i_sec, t_i_dt, orig_idx, w_i = entries[i]
             target_sec = t_i_sec + horizon_seconds
 
             pos = bisect.bisect_left(ts_list, target_sec, lo=i + 1)
@@ -194,36 +375,60 @@ def build_supervised_dataset(
             if best_j is None:
                 continue
 
-            w_j = entries[best_j][2]
+            w_j = entries[best_j][3]
             hazard_y = _is_hazard_within_horizon(
                 t_i_dt, t_i_dt + horizon_delta, asset_id, parsed_intervals
             )
+            base_vec: np.ndarray | None = None
+            if has_baselines:
+                if "baseline_oil_temp_mean" in w_i.extra:
+                    base_vec = np.array(
+                        [
+                            float(w_i.extra["baseline_oil_temp_mean"]),
+                            float(w_i.extra.get("baseline_oil_temp_max", w_i.oil_temp_max)),
+                            float(w_i.extra.get("baseline_comp_duty_ratio", w_i.comp_duty_ratio)),
+                        ],
+                        dtype=np.float64,
+                    )
+                else:
+                    base_vec = np.array([np.nan, np.nan, np.nan], dtype=np.float64)
             records.append(
                 (
                     t_i_sec,
                     asset_id,
+                    orig_idx,
                     window_to_features(w_i),
                     float(w_j.oil_temp_mean),
                     float(w_j.tp3_min),
                     hazard_y,
+                    base_vec,
                 )
             )
 
     if not records:
         empty_x = np.empty((0, len(FEATURE_NAMES)), dtype=np.float64)
-        return empty_x, {
+        empty_targets: dict[str, np.ndarray] = {
             "oil_temp_next": np.empty((0,), dtype=np.float64),
             "tp3_min_next": np.empty((0,), dtype=np.float64),
             "hazard_y": np.empty((0,), dtype=np.int64),
+            "valid_indices": np.empty((0,), dtype=np.int64),
         }
+        if has_baselines:
+            empty_targets["baseline_context"] = np.empty((0, 3), dtype=np.float64)
+        return empty_x, empty_targets
 
     records.sort(key=lambda r: (r[0], r[1]))
-    X = np.vstack([r[2] for r in records]).astype(np.float64, copy=False)
-    targets = {
-        "oil_temp_next": np.array([r[3] for r in records], dtype=np.float64),
-        "tp3_min_next": np.array([r[4] for r in records], dtype=np.float64),
-        "hazard_y": np.array([r[5] for r in records], dtype=np.int64),
+    X = np.vstack([r[3] for r in records]).astype(np.float64, copy=False)
+    targets: dict[str, np.ndarray] = {
+        "oil_temp_next": np.array([r[4] for r in records], dtype=np.float64),
+        "tp3_min_next": np.array([r[5] for r in records], dtype=np.float64),
+        "hazard_y": np.array([r[6] for r in records], dtype=np.int64),
+        "valid_indices": np.array([r[2] for r in records], dtype=np.int64),
     }
+    if has_baselines:
+        targets["baseline_context"] = np.vstack(
+            [r[7] for r in records if r[7] is not None]
+        ).astype(np.float64, copy=False)
     return X, targets
 
 
@@ -290,6 +495,8 @@ class ConformalWorldModel:
         self.ood_mean: np.ndarray = np.zeros(len(FEATURE_NAMES), dtype=np.float64)
         self.ood_inv_cov: np.ndarray = np.eye(len(FEATURE_NAMES), dtype=np.float64)
         self.ood_threshold: float = 1.0
+        self.ref_baselines: np.ndarray = np.array([60.0, 66.0, 0.10], dtype=np.float64)
+        self._uses_comparative_hazard: bool = True
         self._is_fitted: bool = False
 
     def _require_fitted(self) -> None:
@@ -319,22 +526,27 @@ class ConformalWorldModel:
         )
         return lgb.train(params, dtrain, num_boost_round=self.n_estimators)
 
-    def _train_classifier(self, X: np.ndarray, y: np.ndarray) -> tuple[lgb.Booster | None, float | None]:
+    def _train_classifier(
+        self,
+        Z_haz: np.ndarray,
+        y: np.ndarray,
+    ) -> tuple[lgb.Booster | None, float | None]:
         y_bin = np.asarray(y, dtype=np.int64)
         n_pos = int(np.sum(y_bin == 1))
         n_neg = int(len(y_bin) - n_pos)
         if n_pos == 0 or n_neg == 0:
             return None, float(np.mean(y_bin)) if len(y_bin) > 0 else 0.0
 
-        min_data = max(1, min(30, len(X) // 5))
+        min_data = max(1, min(25, len(Z_haz) // 5))
         params: dict[str, Any] = {
             "objective": "binary",
             "metric": "binary_logloss",
             "max_depth": min(3, self.max_depth),
-            "num_leaves": min(8, self.num_leaves),
+            "num_leaves": min(7, self.num_leaves),
             "learning_rate": self.learning_rate,
             "min_data_in_leaf": min_data,
             "lambda_l2": 5.0,
+            "monotone_constraints": list(_HAZARD_MONOTONE_CONSTRAINTS),
             "verbose": -1,
             "num_threads": 1,
             "seed": self.random_state,
@@ -342,15 +554,19 @@ class ConformalWorldModel:
             "force_col_wise": True,
         }
         dtrain = lgb.Dataset(
-            X,
+            Z_haz,
             label=y_bin,
-            feature_name=list(FEATURE_NAMES),
+            feature_name=list(HAZARD_FEATURE_NAMES),
             free_raw_data=False,
         )
         booster = lgb.train(params, dtrain, num_boost_round=self.n_estimators)
         return booster, None
 
-    def _predict_raw(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def _predict_raw(
+        self,
+        X: np.ndarray,
+        baselines: np.ndarray | None = None,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         self._require_fitted()
         assert self._oil_temp_booster is not None
         assert self._tp3_min_booster is not None
@@ -358,8 +574,13 @@ class ConformalWorldModel:
         pred_oil = np.asarray(self._oil_temp_booster.predict(X), dtype=np.float64)
         pred_tp3 = np.asarray(self._tp3_min_booster.predict(X), dtype=np.float64)
         if self._hazard_booster is not None:
+            haz_in = (
+                _to_comparative_hazard_features(X, baselines, self.ref_baselines)
+                if self._uses_comparative_hazard
+                else X
+            )
             pred_haz = np.clip(
-                np.asarray(self._hazard_booster.predict(X), dtype=np.float64), 0.0, 1.0
+                np.asarray(self._hazard_booster.predict(haz_in), dtype=np.float64), 0.0, 1.0
             )
         else:
             const_p = float(self._hazard_constant_prob or 0.0)
@@ -418,15 +639,32 @@ class ConformalWorldModel:
         if X_cal.ndim != 2 or X_cal.shape[1] != len(FEATURE_NAMES) or len(X_cal) == 0:
             raise ValueError(f"Invalid calibration feature matrix shape: {X_cal.shape}")
 
+        y_fit_haz = np.asarray(t_fit["hazard_y"], dtype=np.int64)
+        healthy_fit_mask = y_fit_haz == 0
+        ref_rows = X_fit[healthy_fit_mask] if np.any(healthy_fit_mask) else X_fit
+        self.ref_baselines = np.array(
+            [
+                float(np.median(ref_rows[:, _FEATURE_INDEX["oil_temp_mean"]])),
+                float(np.median(ref_rows[:, _FEATURE_INDEX["oil_temp_max"]])),
+                float(np.median(ref_rows[:, _FEATURE_INDEX["comp_duty_ratio"]])),
+            ],
+            dtype=np.float64,
+        )
+        self._uses_comparative_hazard = True
+
+        fit_baselines = t_fit.get("baseline_context")
+        cal_baselines = t_cal.get("baseline_context")
+        Z_fit_haz = _to_comparative_hazard_features(X_fit, fit_baselines, self.ref_baselines)
+
         self._oil_temp_booster = self._train_regressor(X_fit, t_fit["oil_temp_next"])
         self._tp3_min_booster = self._train_regressor(X_fit, t_fit["tp3_min_next"])
         self._hazard_booster, self._hazard_constant_prob = self._train_classifier(
-            X_fit, t_fit["hazard_y"]
+            Z_fit_haz, y_fit_haz
         )
         self._is_fitted = True
 
         # Split conformal calibration on chronological calibration set
-        pred_oil_cal, pred_tp3_cal, pred_haz_cal = self._predict_raw(X_cal)
+        pred_oil_cal, pred_tp3_cal, pred_haz_cal = self._predict_raw(X_cal, cal_baselines)
         oil_scores = np.abs(np.asarray(t_cal["oil_temp_next"], dtype=np.float64) - pred_oil_cal)
         tp3_scores = np.abs(np.asarray(t_cal["tp3_min_next"], dtype=np.float64) - pred_tp3_cal)
         self.q_oil_temp = _conformal_quantile(oil_scores, self.alpha)
@@ -486,20 +724,33 @@ class ConformalWorldModel:
         x_base = window_to_features(window)
         x_derated = self._build_derated_features(x_base)
         x_batch = np.vstack((x_base, x_derated))
+        base_vec = _extract_window_baseline(window, self.ref_baselines)
+        base_batch = np.vstack((base_vec, base_vec))
 
-        pred_oil_arr, pred_tp3_arr, pred_haz_arr = self._predict_raw(x_batch)
+        pred_oil_arr, pred_tp3_arr, pred_haz_arr = self._predict_raw(x_batch, base_batch)
 
         ood_dist = self.mahalanobis_distance(x_base)
         is_ood = ood_dist > self.ood_threshold
         sensor_unhealthy = not window.sensor_health_ok
+        oil_temp_excess = float(x_base[_FEATURE_INDEX["oil_temp_mean"]] - base_vec[0])
+        is_physical_fault_ood = is_ood and _is_corroborated_physical_fault_ood(
+            x_base, oil_temp_excess
+        )
 
         scale = 1.0
         reasons: list[str] = []
         if is_ood:
             scale = min(3.0, ood_dist / max(self.ood_threshold, 1e-6))
-            reasons.append(
-                f"OOD regime detected (Mahalanobis={ood_dist:.2f} > {self.ood_threshold:.2f})"
-            )
+            if is_physical_fault_ood:
+                reasons.append(
+                    f"OOD regime detected (Mahalanobis={ood_dist:.2f} > {self.ood_threshold:.2f}; "
+                    f"corroborated physical fault)"
+                )
+            else:
+                reasons.append(
+                    f"OOD regime detected (Mahalanobis={ood_dist:.2f} > {self.ood_threshold:.2f}; "
+                    f"benign regime/sensor shift — MILP hazard escalation suppressed)"
+                )
         if sensor_unhealthy:
             scale = max(scale, 1.5)
             reasons.append(
@@ -525,10 +776,12 @@ class ConformalWorldModel:
 
         w_oil = self.q_oil_temp * scale
         w_tp3 = self.q_tp3_min * scale
-        # Calibrated Bernoulli-Wilson probability uncertainty band (avoids degenerate
-        # binary outcome residual q≈0.9 blowing up rare-event healthy windows in MILP)
+        # Calibrated Bernoulli-Wilson probability uncertainty band; factorize epistemic
+        # OOD so benign seasonal/isolated-sensor drift abstains and widens state bands
+        # without falsely multiplying MILP outage hazard into costly false stops.
+        haz_scale = scale if is_physical_fault_ood else 1.0
         wilson_hw = 1.645 * float(np.sqrt(max(base_haz * (1.0 - base_haz), 1e-4) / 40.0))
-        w_haz = min(self.q_hazard, wilson_hw + 0.015) * scale
+        w_haz = min(self.q_hazard, wilson_hw + 0.015) * haz_scale
 
         def _make_option(
             action: InterventionAction,
@@ -613,7 +866,7 @@ class ConformalWorldModel:
             tp3=switch_tp3,
             tp3_hw=w_tp3 * 0.50,
             haz=switch_haz,
-            haz_hw=min(0.05 * scale, w_haz * 0.25),
+            haz_hw=min(0.05 * haz_scale, w_haz * 0.25),
             planned_cost=_SWITCH_REDUNDANT_COST_USD,
         )
 
@@ -621,7 +874,7 @@ class ConformalWorldModel:
         stop_oil = _AMBIENT_OIL_TEMP_C + 0.30 * max(0.0, window.oil_temp_mean - _AMBIENT_OIL_TEMP_C)
         stop_tp3 = 0.0
         stop_haz = 0.0
-        stop_haz_hw = min(0.02 * max(0.0, scale - 1.0), 0.05)
+        stop_haz_hw = min(0.02 * max(0.0, haz_scale - 1.0), 0.05)
         opt_stop = _make_option(
             action=InterventionAction.SCHEDULED_STOP_NOW,
             oil=stop_oil,
@@ -659,6 +912,7 @@ class ConformalWorldModel:
         if isinstance(test_windows, np.ndarray):
             X_test = np.asarray(test_windows, dtype=np.float64)
             sensor_unhealthy = np.zeros(len(X_test), dtype=bool)
+            test_baselines = test_targets.get("baseline_context")
         else:
             if len(test_windows) == 0:
                 return {
@@ -676,6 +930,12 @@ class ConformalWorldModel:
                 }
             X_test = np.vstack([window_to_features(w) for w in test_windows])
             sensor_unhealthy = np.array([not w.sensor_health_ok for w in test_windows], dtype=bool)
+            if any("baseline_oil_temp_mean" in w.extra for w in test_windows):
+                test_baselines = np.vstack(
+                    [_extract_window_baseline(w, self.ref_baselines) for w in test_windows]
+                )
+            else:
+                test_baselines = test_targets.get("baseline_context")
 
         n = len(X_test)
         if n == 0:
@@ -693,7 +953,7 @@ class ConformalWorldModel:
                 "n_samples": 0.0,
             }
 
-        pred_oil, pred_tp3, pred_haz = self._predict_raw(X_test)
+        pred_oil, pred_tp3, pred_haz = self._predict_raw(X_test, test_baselines)
         y_oil = np.asarray(test_targets["oil_temp_next"], dtype=np.float64)
         y_tp3 = np.asarray(test_targets["tp3_min_next"], dtype=np.float64)
         y_haz = np.asarray(test_targets["hazard_y"], dtype=np.int64)
@@ -750,6 +1010,9 @@ class ConformalWorldModel:
         payload = {
             "format_version": _SERIALIZATION_FORMAT_VERSION,
             "feature_names": list(FEATURE_NAMES),
+            "hazard_feature_names": list(HAZARD_FEATURE_NAMES),
+            "uses_comparative_hazard": self._uses_comparative_hazard,
+            "ref_baselines": self.ref_baselines.tolist(),
             "alpha": self.alpha,
             "horizon_hours": self.horizon_hours,
             "ood_quantile": self.ood_quantile,
@@ -804,6 +1067,9 @@ class ConformalWorldModel:
         model.ood_mean = np.asarray(raw["ood_mean"], dtype=np.float64)
         model.ood_inv_cov = np.asarray(raw["ood_inv_cov"], dtype=np.float64)
         model.ood_threshold = float(raw["ood_threshold"])
+        model._uses_comparative_hazard = bool(raw.get("uses_comparative_hazard", False))
+        if "ref_baselines" in raw:
+            model.ref_baselines = np.asarray(raw["ref_baselines"], dtype=np.float64)
         model._oil_temp_booster = lgb.Booster(model_str=raw["oil_temp_model_str"])
         model._tp3_min_booster = lgb.Booster(model_str=raw["tp3_min_model_str"])
         if raw["hazard_model_str"] is not None:
@@ -822,6 +1088,7 @@ class ConformalWorldModel:
 
 __all__ = [
     "FEATURE_NAMES",
+    "HAZARD_FEATURE_NAMES",
     "window_to_features",
     "build_supervised_dataset",
     "ConformalWorldModel",

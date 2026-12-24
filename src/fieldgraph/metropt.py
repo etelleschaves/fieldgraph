@@ -713,6 +713,77 @@ def extract_feature_windows(
             )
         )
 
+    return attach_causal_regime_baselines(windows, lookback_hours=72.0)
+
+
+def attach_causal_regime_baselines(
+    windows: list[TelemetryFeatureWindow],
+    *,
+    lookback_hours: float = 72.0,
+    healthy_duty_cap: float = 0.50,
+    min_healthy_samples: int = 6,
+) -> list[TelemetryFeatureWindow]:
+    """Attach strictly causal trailing healthy-regime baselines to each window's ``extra``.
+
+    For each window ``i`` (grouped per ``asset_id`` and ordered chronologically by
+    ``window_end``), computes trailing medians over strictly past windows in
+    ``[t_i - lookback_hours, t_i)`` — preferring normal-duty windows
+    (``comp_duty_ratio < healthy_duty_cap``) so active failures do not corrupt the
+    ambient reference. This enables comparative thermal/load invariants that remain
+    stationary across seasonal ambient temperature shifts without any lookahead.
+    """
+    if not windows:
+        return windows
+
+    lookback_s = max(60.0, float(lookback_hours) * 3600.0)
+    by_asset: dict[str, list[tuple[float, int]]] = {}
+    for idx, w in enumerate(windows):
+        ts_end = parse_iso(w.window_end).timestamp()
+        by_asset.setdefault(w.asset_id, []).append((ts_end, idx))
+
+    for asset_entries in by_asset.values():
+        asset_entries.sort(key=lambda item: item[0])
+        n = len(asset_entries)
+        ts_arr = np.array([item[0] for item in asset_entries], dtype=np.float64)
+        ot_arr = np.array(
+            [windows[item[1]].oil_temp_mean for item in asset_entries], dtype=np.float64
+        )
+        ot_max_arr = np.array(
+            [windows[item[1]].oil_temp_max for item in asset_entries], dtype=np.float64
+        )
+        duty_arr = np.array(
+            [windows[item[1]].comp_duty_ratio for item in asset_entries], dtype=np.float64
+        )
+
+        left = 0
+        for pos in range(n):
+            t_cur = ts_arr[pos]
+            while left < pos and (t_cur - ts_arr[left]) > lookback_s:
+                left += 1
+
+            if pos == left:
+                base_ot = float(ot_arr[pos])
+                base_ot_max = float(ot_max_arr[pos])
+                base_duty = float(duty_arr[pos])
+            else:
+                h_ot = ot_arr[left:pos]
+                h_ot_max = ot_max_arr[left:pos]
+                h_duty = duty_arr[left:pos]
+                norm_mask = h_duty < healthy_duty_cap
+                if int(np.sum(norm_mask)) >= min_healthy_samples:
+                    base_ot = float(np.median(h_ot[norm_mask]))
+                    base_ot_max = float(np.median(h_ot_max[norm_mask]))
+                    base_duty = float(np.median(h_duty[norm_mask]))
+                else:
+                    base_ot = float(np.median(h_ot))
+                    base_ot_max = float(np.median(h_ot_max))
+                    base_duty = float(np.median(h_duty))
+
+            orig_idx = asset_entries[pos][1]
+            windows[orig_idx].extra["baseline_oil_temp_mean"] = base_ot
+            windows[orig_idx].extra["baseline_oil_temp_max"] = base_ot_max
+            windows[orig_idx].extra["baseline_comp_duty_ratio"] = base_duty
+
     return windows
 
 
@@ -843,6 +914,7 @@ __all__ = [
     "METROPT3_FAILURES",
     "RAW_PLC_TAG_MAP",
     "extract_feature_windows",
+    "attach_causal_regime_baselines",
     "extract_window_from_arrays",
     "ingest_metropt2_to_parquet",
     "ingest_metropt3_to_parquet",

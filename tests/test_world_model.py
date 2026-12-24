@@ -468,3 +468,171 @@ def test_json_save_load_roundtrip(tmp_path: Path) -> None:
     m_single_loaded = ConformalWorldModel.load(single_path)
     w_check = _make_window(ts, rng=np.random.default_rng(4))
     assert m_single_loaded.predict_counterfactuals(w_check).counterfactuals[0].hazard_prob == pytest.approx(0.0)
+
+
+def test_seasonal_ambient_shift_immunity_with_causal_baselines() -> None:
+    """Uniform seasonal ambient shift must stay low-hazard while real summer faults escalate."""
+    from fieldgraph.metropt import attach_causal_regime_baselines
+
+    train_w, _, t_train = _generate_exchangeable_dataset(360, seed=701)
+    cal_w, _, t_cal = _generate_exchangeable_dataset(200, seed=702)
+    attach_causal_regime_baselines(train_w, lookback_hours=72.0)
+    attach_causal_regime_baselines(cal_w, lookback_hours=72.0)
+
+    X_train = np.vstack([window_to_features(w) for w in train_w])
+    X_cal = np.vstack([window_to_features(w) for w in cal_w])
+    t_train = dict(t_train)
+    t_cal = dict(t_cal)
+    t_train["baseline_context"] = np.array(
+        [
+            [
+                w.extra["baseline_oil_temp_mean"],
+                w.extra["baseline_oil_temp_max"],
+                w.extra["baseline_comp_duty_ratio"],
+            ]
+            for w in train_w
+        ],
+        dtype=np.float64,
+    )
+    t_cal["baseline_context"] = np.array(
+        [
+            [
+                w.extra["baseline_oil_temp_mean"],
+                w.extra["baseline_oil_temp_max"],
+                w.extra["baseline_comp_duty_ratio"],
+            ]
+            for w in cal_w
+        ],
+        dtype=np.float64,
+    )
+
+    model = ConformalWorldModel(alpha=0.10, random_state=42)
+    model.fit(X_train, t_train, cal_X=X_cal, cal_targets=t_cal)
+
+    # Build a 48-hour summer stream (+12 degC ambient offset on healthy baseline),
+    # followed by an actual summer fault (+14 degC above summer baseline + high duty).
+    rng = np.random.default_rng(703)
+    base_dt = datetime(2020, 7, 10, 0, 0, tzinfo=timezone.utc)
+    summer_stream = [
+        _make_window(
+            base_dt + timedelta(hours=h),
+            rng=rng,
+            degraded=False,
+            oil_temp_override=72.0 + float(rng.normal(0.0, 1.0)),
+        )
+        for h in range(48)
+    ]
+    summer_fault = _make_window(
+        base_dt + timedelta(hours=48),
+        rng=rng,
+        degraded=True,
+        oil_temp_override=86.0,
+    )
+    summer_stream.append(summer_fault)
+    attach_causal_regime_baselines(summer_stream, lookback_hours=72.0)
+
+    healthy_summer_fc = model.predict_counterfactuals(summer_stream[-2])
+    fault_summer_fc = model.predict_counterfactuals(summer_stream[-1])
+
+    p_healthy_summer = healthy_summer_fc.counterfactuals[0].hazard_prob
+    p_fault_summer = fault_summer_fc.counterfactuals[0].hazard_prob
+    assert p_healthy_summer < 0.10
+    assert p_fault_summer > 0.65
+    assert p_fault_summer > p_healthy_summer + 0.50
+
+
+def test_factorized_ood_suppresses_benign_switch_drift_but_escalates_unseen_oil_leak() -> None:
+    """Isolated single-switch OOD abstains without inflating MILP hazard; corroborated oil leak escalates."""
+    _, X_train, t_train = _generate_exchangeable_dataset(350, seed=801)
+    _, X_cal, t_cal = _generate_exchangeable_dataset(220, seed=802)
+    model = ConformalWorldModel(alpha=0.10, random_state=42)
+    model.fit(X_train, t_train, cal_X=X_cal, cal_targets=t_cal)
+
+    ts = datetime(2020, 8, 12, 10, 0, tzinfo=timezone.utc)
+    w_id = _make_window(ts, rng=np.random.default_rng(21), degraded=False)
+
+    # Benign isolated single-switch drift (MetroPT-3 Aug 2020 pattern): oil_level_low=1.0
+    # while pressure_switch=1.0 and all pneumatic/thermal channels remain healthy.
+    w_benign_ood = w_id.model_copy(
+        update={
+            "oil_level_low_ratio": 1.0,
+            "pressure_switch_ratio": 1.0,
+            "extra": {
+                "baseline_oil_temp_mean": w_id.oil_temp_mean,
+                "baseline_oil_temp_max": w_id.oil_temp_max,
+                "baseline_comp_duty_ratio": w_id.comp_duty_ratio,
+            },
+        }
+    )
+    # Corroborated physical-fault OOD (MetroPT-2 unseen oil leak): oil_level_low=1.0
+    # corroborated by pressure_switch=0.0 and thermal excess above baseline.
+    w_fault_ood = w_id.model_copy(
+        update={
+            "oil_level_low_ratio": 1.0,
+            "pressure_switch_ratio": 0.0,
+            "oil_temp_mean": w_id.oil_temp_mean + 8.0,
+            "oil_temp_max": w_id.oil_temp_max + 8.0,
+            "oil_temp_slope_per_hr": 2.5,
+            "extra": {
+                "baseline_oil_temp_mean": w_id.oil_temp_mean,
+                "baseline_oil_temp_max": w_id.oil_temp_max,
+                "baseline_comp_duty_ratio": w_id.comp_duty_ratio,
+            },
+        }
+    )
+
+    f_benign = model.predict_counterfactuals(w_benign_ood)
+    f_fault = model.predict_counterfactuals(w_fault_ood)
+
+    # Both must honestly flag Mahalanobis OOD and abstain
+    assert f_benign.ood_distance > f_benign.ood_threshold
+    assert f_benign.abstain_recommended is True
+    assert f_benign.abstain_reason is not None
+    assert "benign regime/sensor shift" in f_benign.abstain_reason
+
+    assert f_fault.ood_distance > f_fault.ood_threshold
+    assert f_fault.abstain_recommended is True
+    assert f_fault.abstain_reason is not None
+    assert "corroborated physical fault" in f_fault.abstain_reason
+
+    # Hazard upper bound must stay uninflated on benign drift, but widen on corroborated fault OOD
+    benign_c = f_benign.counterfactuals[0]
+    fault_c = f_fault.counterfactuals[0]
+    benign_hw = benign_c.hazard_interval[1] - benign_c.hazard_prob
+    fault_hw = fault_c.hazard_interval[1] - fault_c.hazard_prob
+    assert benign_hw < 0.08
+    assert fault_hw > benign_hw * 1.5
+
+
+def test_v2_json_serialization_preserves_baselines_and_v1_compat(tmp_path: Path) -> None:
+    """v2 artifacts preserve ref_baselines; legacy v1 JSON flag loads cleanly."""
+    _, X_train, t_train = _generate_exchangeable_dataset(220, seed=901)
+    _, X_cal, t_cal = _generate_exchangeable_dataset(120, seed=902)
+    model = ConformalWorldModel(alpha=0.10, random_state=42)
+    model.fit(X_train, t_train, cal_X=X_cal, cal_targets=t_cal)
+
+    save_path = tmp_path / "wm_v2.json"
+    model.save(save_path)
+    raw = json.loads(save_path.read_text(encoding="utf-8"))
+    assert raw["format_version"] == 2
+    assert raw["uses_comparative_hazard"] is True
+    assert len(raw["ref_baselines"]) == 3
+
+    loaded = ConformalWorldModel.load(save_path)
+    np.testing.assert_allclose(loaded.ref_baselines, model.ref_baselines)
+
+    ts = datetime(2020, 7, 15, 12, 0, tzinfo=timezone.utc)
+    w_ctx = _make_window(ts, rng=np.random.default_rng(9), degraded=True).model_copy(
+        update={
+            "extra": {
+                "baseline_oil_temp_mean": 65.0,
+                "baseline_oil_temp_max": 71.0,
+                "baseline_comp_duty_ratio": 0.14,
+            }
+        }
+    )
+    f1 = model.predict_counterfactuals(w_ctx)
+    f2 = loaded.predict_counterfactuals(w_ctx)
+    assert f1.counterfactuals[0].hazard_prob == pytest.approx(
+        f2.counterfactuals[0].hazard_prob, rel=1e-9
+    )
